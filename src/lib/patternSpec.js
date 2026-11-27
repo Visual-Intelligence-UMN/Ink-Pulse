@@ -600,6 +600,299 @@ export function findSpecSegments(blocks, spec, sessionId, catalog, metadataMap =
   return matches;
 }
 
+// Only these code-owned names can become identifiers. Other numeric fields use bound keys.
+const sqlBlockFields = ["residual_vector_norm", "start_time", "end_time", "start_progress", "end_progress", "last_event_time", "score"];
+const sqlFinite = (expr) => `${expr} BETWEEN -1.7976931348623157e308 AND 1.7976931348623157e308`;
+const sqlDifferences = {
+  "=": (d) => `ABS(${d}) <= ${EPSILON}`,
+  "<": (d) => `${d} < -${EPSILON}`,
+  "<=": (d) => `${d} <= ${EPSILON}`,
+  ">": (d) => `${d} > ${EPSILON}`,
+  ">=": (d) => `${d} >= -${EPSILON}`,
+};
+
+/** Compile a validated, bound spec. Numbered placeholders can be reused in subqueries. */
+export function compileSpecSql(spec, catalog, { anchorOffsets = false, rowNumbers = false } = {}) {
+  const params = [];
+  const bind = (value) => `?${params.push(value)}`;
+  const { min_blocks, max_blocks, anchors, gaps } = spec.span;
+  const min = bind(min_blocks), max = bind(max_blocks);
+  const ctes = [`windows(sid, start, len, size) AS (
+    SELECT b.sid, b.idx, ${min}, d.size FROM blocks b JOIN session_sizes d ON d.sid=b.sid
+    WHERE b.idx+${min}<=d.size AND b.residual_vector_norm IS NOT 0
+    UNION ALL
+    SELECT sid, start, len+1, size FROM windows WHERE len<${max} AND start+len<size
+  )`];
+  const predicates = [];
+  const anchorColumn = new Map(anchors.map(({ id }, i) => [id, `a${i}`]));
+  const blockRange = "b.sid=w.sid AND b.idx>=w.start AND b.idx<w.start+w.len";
+  let stage = "windows";
+
+  function value(id) {
+    if (id === "source") return "b.source";
+    if (axes.includes(id)) {
+      const delta = `(b.end_${id}-b.start_${id})`;
+      return `(CASE WHEN ${sqlFinite(delta)} THEN ${delta} END)`;
+    }
+    if (id === "semantic_change") return "b.residual_vector_norm";
+    if (sqlBlockFields.includes(id)) return `b.${id}`;
+    return `(SELECT v.val FROM extra_values v WHERE v.sid=b.sid AND v.idx=b.idx AND v.key=${bind(`$.${id}`)})`;
+  }
+
+  function compareSql(left, op, right, isSource = false) {
+    if (isSource) return op === "=" ? `(${left}=${right})` : "0";
+    return owns(sqlDifferences, op) ? `(${sqlDifferences[op](`(${left}-${right})`)})` : "0";
+  }
+
+  function matchSql(predicate) {
+    const { feature_id: id, operator, value: expected } = predicate;
+    const actual = value(id);
+    const isSource = id === "source";
+    if (isSource !== source(expected)) return `(CASE WHEN ${actual} IS NOT NULL THEN 0 END)`;
+    return compareSql(actual, operator, bind(expected), isSource);
+  }
+
+  function blockRef(ref, expr) {
+    const index = ref.offset === undefined ? `w.${anchorColumn.get(ref.anchor_id)}` : `w.start+${bind(ref.offset)}`;
+    return `(SELECT ${expr} FROM blocks b WHERE b.sid=w.sid AND b.idx=${index} AND b.idx<w.start+w.len)`;
+  }
+
+  function read(id, ref) {
+    const feature = ref.feature_id ?? id;
+    return usableFeature(catalog, feature) ? blockRef(ref, value(feature)) : "NULL";
+  }
+
+  anchors.forEach(({ selector, after, predicate }, i) => {
+    const name = `anchor${i}`, column = `a${i}`;
+    const last = selector === "last-matching";
+    const afterNamed = selector === "first-matching-after" ? ` AND b.idx>w.${anchorColumn.get(after)}` : "";
+    const match = catalog === undefined || usableFeature(catalog, predicate.feature_id) ? matchSql(predicate) : "0";
+    ctes.push(`${name} AS MATERIALIZED (
+      SELECT w.*, (SELECT b.idx FROM blocks b WHERE ${blockRange}${afterNamed} AND ${match}
+        ORDER BY b.idx ${last ? "DESC" : "ASC"} LIMIT 1) AS ${column}
+      FROM ${stage} w ${i ? `WHERE w.a${i - 1} ${i > 1 ? `> w.a${i - 2}` : "IS NOT NULL"}` : ""}
+    )`);
+    stage = name;
+  });
+  if (anchors.length) {
+    const last = anchors.length - 1;
+    predicates.push(`w.a${last} ${last ? `> w.a${last - 1}` : "IS NOT NULL"}`);
+  }
+
+  const skipped = [];
+  for (const gap of gaps) {
+    const left = `w.${anchorColumn.get(gap.left)}`, right = `w.${anchorColumn.get(gap.right)}`;
+    predicates.push(`(${right}-${left}-1 BETWEEN ${bind(gap.min_blocks)} AND ${bind(gap.max_blocks)})`);
+    if (!gap.constrain_intermediate) skipped.push(`(b.idx>${left} AND b.idx<${right})`);
+  }
+  const included = skipped.length
+    ? `${blockRange} AND (b.idx IN (${[...anchorColumn.values()].map((a) => `w.${a}`).join(",")}) OR NOT (${skipped.join(" OR ")}))`
+    : blockRange;
+
+  function selection(id, contributor) {
+    const expr = value(id);
+    if (contributor === undefined) return { expr, where: included };
+    const expected = bind(contributor);
+    // Retain unknown contributors as NULL poison values, but exclude known noncontributors.
+    return {
+      expr: `(CASE WHEN b.source=${expected} THEN ${expr} END)`,
+      where: `${included} AND (b.source=${expected} OR b.source IS NULL)`,
+    };
+  }
+
+  function orderedReduction(expr, where, mode) {
+    // Walk the block primary key, not a materialized selection scanned once per fold step.
+    const trend = mode === "trend";
+    const selectedCount = trend ? `(SELECT COUNT(*) FROM blocks b WHERE ${where})` : "0";
+    const x = "(f.n-(f.m-1)/2.0)";
+    const step = trend ? `${x}*${expr}` : expr;
+    const denominator = trend ? `, f.den+CASE WHEN ${where} THEN ${x}*${x} ELSE 0 END` : "";
+    const result = trend ? "total/den" : mode === "mean" ? "total/n" : "total";
+    return `(WITH RECURSIVE fold(idx, n, m, total${trend ? ", den" : ""}) AS (
+      SELECT w.start-1, 0, ${selectedCount}, 0.0${trend ? ", 0.0" : ""}
+      UNION ALL
+      SELECT b.idx, f.n+CASE WHEN ${where} THEN 1 ELSE 0 END, f.m,
+        CASE WHEN ${where} THEN f.total+${step} ELSE f.total END${denominator}
+      FROM fold f CROSS JOIN blocks b ON b.sid=w.sid AND b.idx=f.idx+1
+      WHERE f.idx+1<w.start+w.len
+    ) SELECT ${result} FROM fold WHERE idx=w.start+w.len-1 AND n>=${trend ? 2 : 1})`;
+  }
+
+  const prefixByFeature = new Map();
+  const prefixJoins = [];
+  function exactIntegerReduction(id, expr, mode, ordered) {
+    // If every addend is a small integer, even the sum of absolute values fits in
+    // JS's safe integer range. Prefix subtraction then gives the exact ordered fold.
+    if (!prefixByFeature.has(id)) {
+      const name = `prefix${prefixByFeature.size}`;
+      prefixByFeature.set(id, name);
+      ctes.push(`${name} AS MATERIALIZED (
+        SELECT sid, idx, SUM(COALESCE(n,0)) OVER win AS total, COUNT(*) OVER win - COUNT(n) OVER win AS bad
+        FROM (SELECT b.sid, b.idx, CASE WHEN ${expr}=CAST(${expr} AS INTEGER)
+          AND ${expr} BETWEEN -(9007199254740991/d.size) AND 9007199254740991/d.size
+          THEN CAST(${expr} AS INTEGER) END AS n FROM blocks b JOIN session_sizes d ON d.sid=b.sid)
+        WINDOW win AS (PARTITION BY sid ORDER BY idx ROWS UNBOUNDED PRECEDING)
+      )`);
+      prefixJoins.push(`LEFT JOIN ${name} ${name}lo ON ${name}lo.sid=w.sid AND ${name}lo.idx=w.start-1`,
+        `JOIN ${name} ${name}hi ON ${name}hi.sid=w.sid AND ${name}hi.idx=w.start+w.len-1`);
+    }
+    const name = prefixByFeature.get(id);
+    const total = `((${name}hi.total-COALESCE(${name}lo.total,0))*1.0)`;
+    return `(CASE WHEN ${name}hi.bad=COALESCE(${name}lo.bad,0)
+      THEN ${mode === "mean" ? `${total}/w.len` : total} ELSE ${ordered} END)`;
+  }
+
+  function aggregate(id, selector) {
+    const feature = selector.feature_id ?? id;
+    if (!usableFeature(catalog, feature)) return "NULL";
+    const { expr, where } = selection(feature, selector.source);
+    const mode = selector.aggregate;
+    if (mode === "min" || mode === "max") {
+      const fn = mode === "min" ? "MIN" : "MAX";
+      return `(SELECT CASE WHEN COUNT(${expr})=COUNT(*) THEN ${fn}(${expr}) END FROM blocks b WHERE ${where})`;
+    }
+    const ordered = orderedReduction(expr, where, mode);
+    return skipped.length || selector.source !== undefined ? ordered : exactIntegerReduction(feature, expr, mode, ordered);
+  }
+
+  const positionAxes = new Set();
+  for (const { type, feature_id: id, left, operator, right } of spec.constraints) {
+    let lhs, rhs;
+    if (!usableFeature(catalog, id)) { predicates.push("0"); continue; }
+    switch (type) {
+      case "source":
+        if (left.sequence) {
+          if (!right.sources) { predicates.push("0"); continue; }
+          const expected = bind(JSON.stringify(right.sources));
+          predicates.push(`w.len=json_array_length(${expected}) AND NOT EXISTS (
+            SELECT 1 FROM json_each(${expected}) j JOIN blocks b ON b.sid=w.sid AND b.idx=w.start+j.key
+            WHERE b.source IS NOT j.value)`);
+          continue;
+        }
+        predicates.push(compareSql(read(id, left), operator, bind(right.value), true));
+        continue;
+      case "scalar": lhs = read(id, left); break;
+      case "pairwise": lhs = read(id, left); rhs = read(id, right); break;
+      case "ratio": {
+        const numerator = read(id, left.numerator), denominator = read(id, left.denominator);
+        lhs = `(CASE WHEN ${denominator}>0 THEN ${numerator}/${denominator} END)`;
+        break;
+      }
+      case "trend": {
+        const { expr, where } = selection(id, left.source);
+        lhs = orderedReduction(expr, where, "trend");
+        break;
+      }
+      case "count": {
+        const match = matchSql(left.predicate);
+        lhs = `(SELECT CASE WHEN COUNT(${match})=COUNT(*) THEN COALESCE(SUM(${match}),0) END
+          FROM blocks b WHERE ${included})`;
+        break;
+      }
+      case "aggregate":
+        lhs = aggregate(id, left);
+        if (right.aggregate) rhs = aggregate(id, right);
+        break;
+      case "session-position": {
+        if (!axes.includes(id)) { predicates.push("0"); continue; }
+        positionAxes.add(id);
+        const start = blockRef(left, `b.start_${id}`);
+        lhs = `(SELECT CASE WHEN ${sqlFinite("hi-lo")} AND hi>lo AND ${start} BETWEEN lo AND hi
+          THEN (${start}-lo)/(hi-lo) END FROM position_${id} WHERE sid=w.sid)`;
+        break;
+      }
+      default: predicates.push("0"); continue;
+    }
+    rhs ??= bind(right.value);
+    // Only computed operands can overflow; the difference itself may be infinite in JS.
+    if (["ratio", "trend", "aggregate"].includes(type)) {
+      lhs = `(SELECT CASE WHEN ${sqlFinite("v")} THEN v END FROM (SELECT ${lhs} AS v LIMIT 1))`;
+      if (type === "aggregate" && right.aggregate) {
+        rhs = `(SELECT CASE WHEN ${sqlFinite("v")} THEN v END FROM (SELECT ${rhs} AS v LIMIT 1))`;
+      }
+    }
+    predicates.push(compareSql(lhs, operator, rhs));
+  }
+
+  for (const axis of positionAxes) {
+    ctes.push(`position_${axis} AS MATERIALIZED (
+      SELECT sid, MIN(start_${axis}) AS lo, MAX(end_${axis}) AS hi FROM blocks GROUP BY sid
+    )`);
+  }
+  const where = predicates.length ? `WHERE ${predicates.join(" AND ")}` : "";
+  const extraColumns = anchorOffsets ? [...anchorColumn.values()].map((name) => `, w.${name}`).join("") : "";
+  return {
+    sql: `WITH RECURSIVE ${ctes.join(",\n")}
+      SELECT d.id, w.start, w.len${extraColumns}${rowNumbers ? ", w.sid" : ""} FROM ${stage} w JOIN data d ON d.rowid=w.sid
+      ${prefixJoins.join("\n")} ${where}
+      ORDER BY w.sid, w.start, w.len`,
+    params,
+  };
+}
+
+export function buildSegmentTable(SQL, sessions) {
+  if (typeof SQL?.Database !== "function") throw new Error("SQLite is not available");
+  const db = new SQL.Database();
+  const statements = [];
+  function prepare(sql) {
+    const stmt = db.prepare(sql);
+    statements.push(stmt);
+    return stmt;
+  }
+  let complete = false;
+  try {
+    db.run(`CREATE TABLE data (id TEXT, content TEXT);
+      CREATE TABLE session_sizes (sid INTEGER PRIMARY KEY, size INTEGER);
+      CREATE TABLE blocks (sid INTEGER, idx INTEGER, source TEXT, ${sqlBlockFields.map((id) => `${id} REAL`).join(", ")},
+        PRIMARY KEY (sid, idx)) WITHOUT ROWID;
+      CREATE TABLE extra_values (sid INTEGER, idx INTEGER, key TEXT, val REAL, PRIMARY KEY (sid, idx, key)) WITHOUT ROWID;
+      BEGIN`);
+    const session = prepare("INSERT INTO data VALUES (?,?)");
+    const size = prepare("INSERT INTO session_sizes VALUES (?,?)");
+    const block = prepare(`INSERT INTO blocks VALUES (?,?,?,${sqlBlockFields.map(() => "?").join(",")})`);
+    const extra = prepare("INSERT INTO extra_values VALUES (?,?,?,?)");
+    sessions.forEach(({ sessionId, blocks }, row) => {
+      const sid = row + 1;
+      session.run([sessionId, JSON.stringify(blocks)]);
+      size.run([sid, blocks.length]);
+      blocks.forEach((item, idx) => {
+        block.run([sid, idx, source(item.source) ? item.source : null,
+          ...sqlBlockFields.map((id) => finite(item[id]) ? item[id] : null)]);
+        for (const id of Object.keys(item)) {
+          if (finite(item[id]) && !sqlBlockFields.includes(id)) extra.run([sid, idx, `$.${id}`, item[id]]);
+        }
+      });
+    });
+    db.run("COMMIT");
+    complete = true;
+    return db;
+  } finally {
+    for (const stmt of statements) stmt.free();
+    if (!complete) db.close();
+  }
+}
+
+export function runSpecSql(db, spec, catalog, options = undefined) {
+  const { sql, params } = compileSpecSql(spec, catalog, options);
+  const stmt = db.prepare(sql);
+  try {
+    stmt.bind(params);
+    const rows = [];
+    while (stmt.step()) {
+      const [sessionId, start, len, ...offsets] = stmt.get();
+      const row = { sessionId, start, len };
+      if (options?.rowNumbers) row.rowNumber = offsets.pop();
+      if (options?.anchorOffsets) {
+        row.anchorOffsets = Object.fromEntries(spec.span.anchors.map(({ id }, i) => [id, offsets[i] - start]));
+      }
+      rows.push(row);
+    }
+    return rows;
+  } finally {
+    stmt.free();
+  }
+}
+
 // Display-only suppression; the input order is the stable ranking order.
 /** @param {any[]} rankedWindows @param {{removedIds?: Set<string> | string[], spec?: any}} [options] */
 export function mergeOverlappingWindows(rankedWindows, { removedIds, spec } = {}) {

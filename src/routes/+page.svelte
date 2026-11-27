@@ -54,7 +54,7 @@
   import ColorSettingsPanel from "../components/ColorSettingsPanel.svelte";
   import ExplanationList from "../components/explanationList.svelte";
   import { convertChartBlocksToCatalogBlocks, DEFAULT_FEATURE_CATALOG_CSV, hashPrompt, loadFeatureCatalog } from "$lib/interpreterPrompt.js";
-  import { dropConstraintOnlyAttributes, estimateSpecSearchCost, findSpecSegments, mergeOverlappingWindows } from "$lib/patternSpec.js";
+  import { buildSegmentTable, dropConstraintOnlyAttributes, estimateSpecSearchCost, mergeOverlappingWindows, runSpecSql } from "$lib/patternSpec.js";
   import { loadApiKey, sendChat } from "$lib/chat.js";
   import {
     REFINE_SYSTEM_PROMPT,
@@ -1745,6 +1745,21 @@
     return buildCandidateVector(segment, checks, stats);
   }
 
+  let specSegmentTable;
+  let specSearchDestroyed = false;
+  function releaseSpecSegmentTable(token, dataset, csv) {
+    if (specSegmentTable && (specSegmentTable.token !== token ||
+        specSegmentTable.dataset !== dataset || specSegmentTable.csv !== csv)) {
+      specSegmentTable.db.close();
+      specSegmentTable = undefined;
+    }
+  }
+  $: releaseSpecSegmentTable(catalogToken, selectedDataset, CSVData);
+  onDestroy(() => {
+    specSearchDestroyed = true;
+    releaseSpecSegmentTable(null, null, null);
+  });
+
   async function searchPattern(sessionId) {
     const sessionData = selectedPatterns[sessionId];
     const interpretation = specInterpretation?.reference === sessionData.data ? specInterpretation : null;
@@ -1819,16 +1834,29 @@
       const searchedFilterSig = spec ? filterSignature(interpretation) : null;
       const reference = spec ? convertChartBlocksToCatalogBlocks(sessionData.data).blocks : null;
       if (!spec) console.log("Search with manual checks...");
+      const dataset = selectedDataset;
+      const csv = CSVData;
       const datasetInfo = datasets.find((d) => d.name === selectedDataset);
+      if (spec) releaseSpecSegmentTable(token, dataset, csv);
+      const cached = spec ? specSegmentTable : undefined;
       let segmentSources = [];
-      let useDB = false;
+      let useDB = cached?.useDB ?? false;
+      let typedSQL;
+      const loadTypedSql = async () => {
+        const res = await fetch(`${base}/sql-wasm/sql-wasm.wasm`);
+        if (!res.ok) throw new Error("SQLite WASM not found");
+        return initSqlJs({ wasmBinary: await res.arrayBuffer() });
+      };
+      if (spec && !cached && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
+        typedSQL = await loadTypedSql();
+      }
       try {
         const isLocalBrowser =
           browser &&
           (window.location.hostname === "localhost" ||
             window.location.hostname === "127.0.0.1");
         console.log("Is local browser?", isLocalBrowser);
-        if (isLocalBrowser) {
+        if (!cached && isLocalBrowser) {
           const dbRes = await fetch(
             `${base}/api/getSegment?dataset=${selectedDataset}`,
           );
@@ -1845,8 +1873,8 @@
               useDB = true;
             }
           }
-        } else {
-          const SQL = await initSqlJs({
+        } else if (!cached) {
+          const SQL = typedSQL ?? await initSqlJs({
             locateFile: (file) => `${base}/sql-wasm/${file}`,
           });
           const res = await fetch(
@@ -1855,7 +1883,10 @@
           if (!res.ok) throw new Error("DB not found");
           const buf = await res.arrayBuffer();
           const db = new SQL.Database(new Uint8Array(buf));
-          const result = db.exec("SELECT id, content FROM data");
+          const result = (() => {
+            try { return db.exec("SELECT id, content FROM data"); }
+            finally { if (spec) db.close(); }
+          })();
           if (!result.length) throw new Error("DB empty");
           const { columns, values } = result[0];
           const idIdx = columns.indexOf("id");
@@ -1874,7 +1905,7 @@
       } catch (e) {
         console.log("No .db file or .db file is empty.", e);
       }
-      if (!useDB) {
+      if (!useDB && !cached) {
         const fileList = CSVData.map((item) => item.session_id);
         for (const fileName of fileList) {
           let data;
@@ -1909,14 +1940,17 @@
       if (mode === "spec" && token !== catalogToken) return;
       const sessionBlocks = (data) => Array.isArray(data) ? data : data.chartData || data.totalSimilarityData || [];
       if (isVariableSpecSearch(specRecord)) {
-        const { windows, maxBlockCopies } = estimateSpecSearchCost(segmentSources.map(({ data }) => sessionBlocks(data).length), spec.span);
+        const lengths = cached ? cached.allSessionBlocks.map((blocks) => blocks.length)
+          : segmentSources.map(({ data }) => sessionBlocks(data).length);
+        const { windows, maxBlockCopies } = estimateSpecSearchCost(lengths, spec.span);
         if (windows > 200_000 || maxBlockCopies > 2_000_000) throw new Error(tooManyWindows);
       }
-      const allSessionBlocks = []; // every session's blocks, for the ranking statistics
+      const allSessionBlocks = cached?.allSessionBlocks ?? []; // every session's blocks, for the ranking statistics
       const candidates = [];
       const metadata = spec ? new Map() : null;
       const referenceId = sessionData.sessionId ?? sessionId;
-      let referenceSessionBlocks;
+      const specSessions = spec ? cached?.specSessions ?? [] : null;
+      let referenceSessionBlocks = specSessions?.findLast((session) => session.sessionId === referenceId)?.blocks;
       for (const { sessionId, data } of segmentSources) {
         if (Array.isArray(data.chartData)) {
           data.chartData = data.chartData.map(
@@ -1929,11 +1963,7 @@
         allSessionBlocks.push(dataToProcess);
         if (spec) {
           if (sessionId === referenceId) referenceSessionBlocks = dataToProcess;
-          const sessionSpan = specSessionSpan(dataToProcess);
-          for (const blocks of findSpecSegments(dataToProcess, spec, sessionId, catalog, metadata)) {
-            candidates.push({ ...metadata.get(blocks[0].segmentId), blocks, sessionSpan });
-            results.push(blocks);
-          }
+          specSessions.push({ sessionId, blocks: dataToProcess, sessionSpan: specSessionSpan(dataToProcess) });
           continue;
         }
         const segments = findSegments(dataToProcess, checks, count);
@@ -1949,6 +1979,28 @@
       let finalScore, rankInputs;
       if (spec) {
         if (!specRerankRunner.isCurrent(seq)) return;
+        let table = cached;
+        if (!table) {
+          typedSQL ??= await loadTypedSql();
+          if (token !== catalogToken || dataset !== selectedDataset || csv !== CSVData ||
+              specSearchDestroyed || !specRerankRunner.isCurrent(seq)) return;
+          const db = buildSegmentTable(typedSQL, specSessions);
+          table = { db, token, dataset, csv, useDB, allSessionBlocks, specSessions };
+          // A repository JSON fallback is temporary; retry the primary path next time.
+          if (useDB || datasetInfo.source === "upload") specSegmentTable = table;
+        }
+        let rows;
+        try { rows = runSpecSql(table.db, spec, catalog, { anchorOffsets: true, rowNumbers: true }); }
+        finally { if (table !== specSegmentTable) table.db.close(); }
+        for (const { sessionId, start, len, anchorOffsets, rowNumber } of rows) {
+          const { blocks: session, sessionSpan } = specSessions[rowNumber - 1];
+          const segmentId = `${sessionId}_${start}_${len}`;
+          const blocks = session.slice(start, start + len).map((block) => ({ ...block, id: sessionId, segmentId }));
+          const row = { segmentId, sessionId, start, len, anchorOffsets };
+          metadata.set(segmentId, row);
+          candidates.push({ ...row, blocks, sessionSpan });
+          results.push(blocks);
+        }
         if (!referenceSessionBlocks) {
           console.warn("Reference session not found in segment results; using whole-session chart blocks.");
           referenceSessionBlocks = convertChartBlocksToCatalogBlocks(sessionData.wholeData).blocks;
