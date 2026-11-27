@@ -71,29 +71,36 @@ export function attributeDescriptor(attr, blocks, ctx = {}) {
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
 }
 
-export function fallbackAttributes(n) {
+const isNumericDescriptor = (catalog, feature) => catalog.some(({ id, role, value_type }) =>
+  id === feature && role === "descriptor" && value_type === "number");
+
+export function fallbackAttributes(n, catalog = loadFeatureCatalog(undefined).catalog) {
   if (!(n > 0)) return [];
   const make = (id, feature_id, scope, expected) => ({
     id, feature_id, scope, expected, priority: "secondary", provenance: "system-default",
   });
-  const perBlock = (feature) => Array.from({ length: n }, (_, offset) =>
-    make(`${feature}_${offset}`, feature, { offset }, { value: 0 }));
-  return [...perBlock("progress"), ...perBlock("semantic_change"),
-    make("semantic_trend", "semantic_change", { window: true }, { trend: "increasing" }), ...perBlock("time")];
+  const enabled = (feature) => isNumericDescriptor(catalog, feature);
+  const perBlock = (feature) => enabled(feature) ? Array.from({ length: n }, (_, offset) =>
+    make(`${feature}_${offset}`, feature, { offset }, { value: 0 })) : [];
+  const trend = enabled("semantic_change")
+    ? [make("semantic_trend", "semantic_change", { window: true }, { trend: "increasing" })] : [];
+  return [...perBlock("progress"), ...perBlock("semantic_change"), ...trend, ...perBlock("time")];
 }
 
-export function specWeights(spec, catalog = loadFeatureCatalog(undefined).catalog, referenceLength = spec?.span?.min_blocks ?? 0) {
+export function specWeights(spec, catalog = loadFeatureCatalog(undefined).catalog, referenceLength = 1) {
   const attributes = (spec?.attributes ?? []).filter(({ feature_id, priority }) =>
     feature_id !== "source" && (priority === "primary" || priority === "secondary") &&
-    catalog.some(({ id, role, value_type }) => id === feature_id && role === "descriptor" && value_type === "number"));
+    isNumericDescriptor(catalog, feature_id));
   if (attributes.length) {
     const raw = attributes.map(({ priority }) => priority === "primary" ? 2 : 1);
     const total = raw.reduce((a, b) => a + b, 0);
     return { attributes, weights: raw.map((w) => w / total), isFallback: false };
   }
-  const fallback = fallbackAttributes(referenceLength);
-  return { attributes: fallback, weights: fallback.map(({ expected }) =>
-    "trend" in expected ? 0.25 : 0.25 / referenceLength), isFallback: true };
+  const fallback = fallbackAttributes(referenceLength, catalog);
+  const isTrend = ({ expected }) => "trend" in expected;
+  const groupWeight = 1 / (fallback.filter((attr) => isTrend(attr) || attr.scope.offset === 0).length || 1);
+  return { attributes: fallback, weights: fallback.map((attr) =>
+    isTrend(attr) ? groupWeight : groupWeight / referenceLength), isFallback: true };
 }
 
 export function specDistance(candDesc, refDesc, weights) {
@@ -105,14 +112,16 @@ export function specDistance(candDesc, refDesc, weights) {
 export function rankSpecCandidates(candidates, referenceBlocks, spec, options = {}) {
   const { catalog, stats, referenceSessionSpan, referenceSessionBlocks, sessionSpans, descriptorCache } = options;
   const { attributes, weights } = specWeights(spec, catalog, referenceBlocks.length);
-  const anchorOffsets = options.anchorOffsets ?? new Map((spec?.span?.anchors ?? []).map(({ id, offset }) => [id, offset]));
-  const describe = (blocks, sessionSpan) =>
+  if (!weights.length) return candidates.map(({ segmentId }) => [segmentId, 0]);
+  const refAnchors = options.anchorOffsets ?? new Map((spec?.span?.anchors ?? []).map(({ id, offset }) => [id, offset]));
+  const describe = (blocks, sessionSpan, anchorOffsets = refAnchors) =>
     attributes.map((attr) => attributeDescriptor(attr, blocks, { stats, anchorOffsets, sessionSpan }));
   // The page owns this cache per search; only priorities change when it is reused.
   const ref = descriptorCache?.ref ?? describe(referenceBlocks, referenceSessionSpan ?? specSessionSpan(referenceSessionBlocks));
   if (ref.some((value) => value == null)) console.warn("Missing reference ranking descriptor; its distance term is zero.");
   const rows = descriptorCache?.rows ?? candidates.map((candidate) => describe(candidate.blocks,
-    candidate.sessionSpan ?? lookup(sessionSpans, candidate.sessionId)));
+    candidate.sessionSpan ?? lookup(sessionSpans, candidate.sessionId),
+    candidate.anchorOffsets ?? lookup(options.candidateAnchorOffsets, candidate.segmentId)));
   if (descriptorCache) Object.assign(descriptorCache, { ref, rows });
   // Stable sort preserves the original candidate enumeration on exact ties.
   return candidates.map(({ segmentId }, i) => [segmentId, specDistance(rows[i], ref, weights)])

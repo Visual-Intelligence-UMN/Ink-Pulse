@@ -189,10 +189,9 @@ export function validateSpec(spec, { catalog, referenceLength } = {}) {
 
   if (shape(spec.span, "span", ["min_blocks", "max_blocks", "anchors", "gaps"])) {
     for (const key of ["min_blocks", "max_blocks"]) {
-      if (!natural(spec.span[key]) || spec.span[key] === 0 || spec.span[key] !== referenceLength) {
-        fail(`span.${key}`, "must equal the positive reference length");
-      }
+      if (!natural(spec.span[key]) || spec.span[key] === 0) fail(`span.${key}`, "expected a positive safe integer");
     }
+    if (spec.span.min_blocks > spec.span.max_blocks) fail("span", "minimum span cannot exceed maximum");
     let lastOffset = -1;
     list(spec.span.anchors, "span.anchors", (anchor, path, index) => {
       if (!shape(anchor, path, ["id", "selector", "after", "predicate"], ["offset"])) return;
@@ -210,7 +209,6 @@ export function validateSpec(spec, { catalog, referenceLength } = {}) {
       if (unique(anchor.id, `${path}.id`)) anchors.set(anchor.id, index);
       predicate(anchor.predicate, `${path}.predicate`);
     });
-    // Fixed-length execution does not run gap rules. Keep and validate them for the paper format.
     list(spec.span.gaps, "span.gaps", (gap, path) => {
       if (!shape(gap, path, ["left", "right", "min_blocks", "max_blocks", "constrain_intermediate"])) return;
       for (const key of ["left", "right"]) {
@@ -276,6 +274,9 @@ export function validateSpec(spec, { catalog, referenceLength } = {}) {
         if (record(left) && owns(left, "sequence")) {
           shape(left, a, ["sequence"]);
           if (left.sequence !== true) fail(`${a}.sequence`, "expected true");
+          if (spec.span?.min_blocks !== referenceLength || spec.span?.max_blocks !== referenceLength) {
+            fail("span", "a full source order needs a fixed length");
+          }
           if (shape(right, b, ["reference"], ["sources"])) {
             if (right.reference !== true) fail(`${b}.reference`, "expected true");
             if (owns(right, "sources")) {
@@ -383,27 +384,34 @@ function matches(block, predicate) {
   return actual === undefined ? undefined : compare(actual, predicate.operator, predicate.value);
 }
 
-// Run on a validated draft and canonical reference blocks. Does not modify either input.
+const usableFeature = (catalog, id) => {
+  const entry = featureEntry(catalog, id);
+  return entry?.level === "block" && entry.role !== "outcome";
+};
+
+/** @param {any} spec @param {any[]} blocks @param {object[]} [catalog] */
+export function findAnchors(spec, blocks, catalog) {
+  const offsets = new Map();
+  let previous = -1;
+  for (const { id, selector, after, predicate } of spec.span.anchors) {
+    if (catalog !== undefined && !usableFeature(catalog, predicate.feature_id)) return { failed: id };
+    const last = selector === "last-matching";
+    let offset = last ? blocks.length - 1 : selector === "first-matching-after" ? offsets.get(after) + 1 : 0;
+    while (offset >= 0 && offset < blocks.length && !matches(blocks[offset], predicate)) offset += last ? -1 : 1;
+    if (!(offset > previous && offset < blocks.length)) return { failed: id };
+    previous = offset;
+    offsets.set(id, offset);
+  }
+  return { offsets };
+}
+
+// The example binds anchors and source order, but need not satisfy the span or gaps.
 export function bindAnchors(spec, referenceBlocks) {
   const reject = (error) => ({ ok: false, spec: null, errors: [error] });
-  const n = spec.span.min_blocks;
-  if (!Array.isArray(referenceBlocks) || referenceBlocks.length !== n || spec.span.max_blocks !== n) {
-    return reject("referenceBlocks: expected the fixed reference length");
-  }
-  const offsets = new Map();
-  const anchors = [];
-  let previous = -1;
-  for (const anchor of spec.span.anchors) {
-    const last = anchor.selector === "last-matching";
-    const start = last ? n - 1 : anchor.selector === "first-matching-after" ? offsets.get(anchor.after) + 1 : 0;
-    let offset = start;
-    while (offset >= 0 && offset < n && !matches(referenceBlocks[offset], anchor.predicate)) offset += last ? -1 : 1;
-    if (!(offset >= 0 && offset < n)) return reject(`anchor ${anchor.id}: no matching reference block`);
-    if (offset <= previous) return reject(`anchor ${anchor.id}: reference anchors are not in increasing order`);
-    previous = offset;
-    offsets.set(anchor.id, offset);
-    anchors.push({ ...anchor, offset });
-  }
+  if (!Array.isArray(referenceBlocks)) return reject("referenceBlocks: expected an array");
+  const { offsets, failed } = findAnchors(spec, referenceBlocks);
+  if (!offsets) return reject(`anchor ${failed}: no matching reference block or anchors not in increasing order`);
+  const anchors = spec.span.anchors.map((anchor) => ({ ...anchor, offset: offsets.get(anchor.id) }));
   let lockedSources;
   const constraints = [];
   for (const constraint of spec.constraints) {
@@ -470,22 +478,33 @@ function sessionPosition(block, id, bounds) {
  * @param {{catalog?: object[], time?: {start: number, end: number}, progress?: {start: number, end: number}}} [sessionContext]
  */
 export function evaluateSpec(spec, windowBlocks, sessionContext = {}) {
-  if (!Array.isArray(windowBlocks) || windowBlocks.length !== spec.span.min_blocks ||
-      windowBlocks.length !== spec.span.max_blocks) return { pass: false, failed: [] };
-
-  const offsets = new Map();
   const failed = [];
-  const catalog = sessionContext.catalog;
-  const usable = (id) => {
-    const entry = featureEntry(catalog, id);
-    return entry?.level === "block" && entry.role !== "outcome";
-  };
-  for (const anchor of spec.span.anchors) {
-    const { id, offset, predicate } = anchor;
-    if (natural(offset) && offset < windowBlocks.length) offsets.set(id, offset);
-    if (!offsets.has(id) || !usable(predicate.feature_id) || !matches(windowBlocks[offset], predicate)) failed.push(id);
-  }
+  const skipped = [];
+  if (!Array.isArray(windowBlocks) || windowBlocks.length < spec.span.min_blocks ||
+      windowBlocks.length > spec.span.max_blocks) return { pass: false, failed, anchors: {}, skipped };
 
+  const { catalog } = sessionContext;
+  const { offsets, failed: anchorFailure } = findAnchors(spec, windowBlocks, catalog);
+  if (!offsets) return { pass: false, failed: [anchorFailure], anchors: {}, skipped };
+  const anchors = Object.fromEntries(offsets);
+  const omit = new Set();
+  if (spec.span.gaps.length) {
+    const anchorIndices = new Set(offsets.values());
+    for (const gap of spec.span.gaps) {
+      const left = offsets.get(gap.left), right = offsets.get(gap.right);
+      const count = right - left - 1;
+      if (count < gap.min_blocks || count > gap.max_blocks) failed.push(`gap:${gap.left}-${gap.right}`);
+      if (!gap.constrain_intermediate) {
+        for (let i = left + 1; i < right; i++) if (!anchorIndices.has(i)) omit.add(i);
+      }
+    }
+  }
+  const included = omit.size ? windowBlocks.filter((_, i) => {
+    if (!omit.has(i)) return true;
+    skipped.push(i);
+    return false;
+  }) : windowBlocks;
+  const usable = (id) => usableFeature(catalog, id);
   const block = (ref) => windowBlocks[ref.offset ?? offsets.get(ref.anchor_id)];
   const read = (id, ref) => {
     const feature = ref.feature_id ?? id;
@@ -509,10 +528,10 @@ export function evaluateSpec(spec, windowBlocks, sessionContext = {}) {
         return finite(numerator) && finite(denominator) && denominator > 0 &&
           compare(numerator / denominator, operator, right.value);
       }
-      case "trend": return compare(slope(selectedValues(windowBlocks, id, left.source)), operator, right.value);
+      case "trend": return compare(slope(selectedValues(included, id, left.source)), operator, right.value);
       case "count": {
         let count = 0;
-        for (const item of windowBlocks) {
+        for (const item of included) {
           const match = matches(item, left.predicate);
           if (match === undefined) return false;
           if (match) count++;
@@ -521,9 +540,9 @@ export function evaluateSpec(spec, windowBlocks, sessionContext = {}) {
       }
       case "aggregate": {
         const rhs = right.aggregate
-          ? usable(right.feature_id ?? id) ? summarize(windowBlocks, id, right) : undefined
+          ? usable(right.feature_id ?? id) ? summarize(included, id, right) : undefined
           : right.value;
-        return compare(summarize(windowBlocks, id, left), operator, rhs);
+        return compare(summarize(included, id, left), operator, rhs);
       }
       case "session-position": return compare(sessionPosition(block(left), id, sessionContext[id]), operator, right.value);
       default: return false;
@@ -532,5 +551,89 @@ export function evaluateSpec(spec, windowBlocks, sessionContext = {}) {
   for (const constraint of spec.constraints) {
     if (!passes(constraint)) failed.push(constraint.id);
   }
-  return { pass: failed.length === 0, failed };
+  return { pass: failed.length === 0, failed, anchors, skipped };
+}
+
+export function bounds(blocks, axis) {
+  let start = Infinity;
+  let end = -Infinity;
+  for (const block of blocks) {
+    if (Number.isFinite(block[`start_${axis}`])) start = Math.min(start, block[`start_${axis}`]);
+    if (Number.isFinite(block[`end_${axis}`])) end = Math.max(end, block[`end_${axis}`]);
+  }
+  return { start, end };
+}
+
+// Upper bounds before checking any predicates or allocating candidate block arrays.
+export function estimateSpecSearchCost(sessionLengths, { min_blocks: min, max_blocks: max }) {
+  let windows = 0, maxBlockCopies = 0;
+  for (const length of sessionLengths) {
+    const longest = Math.min(max, length);
+    if (longest < min) continue;
+    // Lengths form a series: length - min + 1 windows down to length - longest + 1.
+    const count = (longest - min + 1) * (2 * length - min - longest + 2) / 2;
+    windows += count;
+    maxBlockCopies += count * longest;
+  }
+  return { windows, maxBlockCopies };
+}
+
+export function findSpecSegments(blocks, spec, sessionId, catalog, metadataMap = undefined) {
+  const { min_blocks: min, max_blocks: max } = spec.span;
+  const context = {
+    catalog,
+    time: bounds(blocks, "time"),
+    progress: bounds(blocks, "progress"),
+  };
+  const matches = [];
+  for (let start = 0; start + min <= blocks.length; start++) {
+    if (blocks[start].residual_vector_norm === 0) continue;
+    for (let len = min; len <= max && start + len <= blocks.length; len++) {
+      const window = blocks.slice(start, start + len);
+      const { pass, anchors: anchorOffsets } = evaluateSpec(spec, window, context);
+      if (!pass) continue;
+      const segmentId = `${sessionId}_${start}_${len}`;
+      matches.push(window.map((block) => ({ ...block, id: sessionId, segmentId })));
+      metadataMap?.set(segmentId, { segmentId, sessionId, start, len, anchorOffsets });
+    }
+  }
+  return matches;
+}
+
+// Display-only suppression; the input order is the stable ranking order.
+/** @param {any[]} rankedWindows @param {{removedIds?: Set<string> | string[], spec?: any}} [options] */
+export function mergeOverlappingWindows(rankedWindows, { removedIds, spec } = {}) {
+  const removed = removedIds instanceof Set ? removedIds : new Set(removedIds);
+  const remaining = rankedWindows.filter(({ segmentId }) => !removed.has(segmentId));
+  if (spec?.span && spec.span.min_blocks === spec.span.max_blocks) return remaining;
+  const startsBySession = new Map();
+  for (const { sessionId, start } of remaining) {
+    if (!startsBySession.has(sessionId)) startsBySession.set(sessionId, new Set());
+    startsBySession.get(sessionId).add(start);
+  }
+  const bySession = new Map();
+  for (const [id, candidateStarts] of startsBySession) {
+    const starts = [...candidateStarts].sort((a, b) => a - b);
+    const index = new Map(starts.map((start, i) => [start, i]));
+    const size = 2 ** Math.ceil(Math.log2(starts.length));
+    bySession.set(id, { starts, index, size, ends: new Float64Array(2 * size).fill(-Infinity) });
+  }
+  return remaining.filter(({ sessionId, start, len }) => {
+    const { starts, index, size, ends } = bySession.get(sessionId);
+    const end = start + len;
+    // A subtree can overlap only if its earliest start and latest kept end straddle the query.
+    function suppresses(node, lo, hi) {
+      if (starts[lo] >= end || ends[node] <= start) return false;
+      if (hi - lo === 1) {
+        const otherStart = starts[lo], otherEnd = ends[node];
+        return Math.min(end, otherEnd) - Math.max(start, otherStart) > Math.min(len, otherEnd - otherStart) / 2;
+      }
+      const mid = (lo + hi) / 2;
+      return suppresses(node * 2, lo, mid) || suppresses(node * 2 + 1, mid, hi);
+    }
+    if (suppresses(1, 0, size)) return false;
+    // Windows at the same start always suppress one another, so a leaf needs only one end.
+    for (let node = size + index.get(start); node > 0 && ends[node] < end; node = Math.floor(node / 2)) ends[node] = end;
+    return true;
+  });
 }

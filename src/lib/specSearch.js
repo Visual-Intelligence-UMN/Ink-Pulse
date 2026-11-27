@@ -1,15 +1,15 @@
-import { evaluateSpec, validateSpec } from "./patternSpec.js";
+import { bindAnchors, evaluateSpec, validateSpec } from "./patternSpec.js";
 
 export const USE_SPEC_INTERPRETER = true;
 
 // Check the multiplier itself, not whether unrelated clauses match the reference.
 export function pendingRatioIds(spec, reference, sessionContext, catalog) {
-  return spec.constraints.filter((clause) =>
-    clause.type === "ratio" &&
-    clause.provenance !== "analyst-confirmed" &&
-    !evaluateSpec({ ...spec, constraints: [clause] }, reference, {
-      ...sessionContext, catalog,
-    }).pass,
+  const ratios = spec.constraints.filter(({ type, provenance }) => type === "ratio" && provenance !== "analyst-confirmed");
+  if (!ratios.length) return [];
+  const span = { ...spec.span, min_blocks: reference.length, max_blocks: reference.length, gaps: [] };
+  const bound = bindAnchors({ ...spec, span, constraints: [] }, reference);
+  return ratios.filter((clause) => !bound.ok ||
+    !evaluateSpec({ ...bound.spec, constraints: [clause] }, reference, { ...sessionContext, catalog }).pass,
   ).map(({ id }) => id);
 }
 
@@ -82,32 +82,6 @@ export function makeSpecSearchRecord(interpretation, count, catalog) {
 export function selectSearchMode(specEnabled, hasSpec, interpretedQuery) {
   if (specEnabled) return hasSpec ? "spec" : "manual";
   return interpretedQuery?.trim() ? "query" : "manual";
-}
-
-function bounds(blocks, axis) {
-  let start = Infinity;
-  let end = -Infinity;
-  for (const block of blocks) {
-    if (Number.isFinite(block[`start_${axis}`])) start = Math.min(start, block[`start_${axis}`]);
-    if (Number.isFinite(block[`end_${axis}`])) end = Math.max(end, block[`end_${axis}`]);
-  }
-  return { start, end };
-}
-
-export function findSpecSegments(blocks, spec, sessionId, catalog) {
-  const n = spec.span.min_blocks;
-  const context = {
-    catalog,
-    time: bounds(blocks, "time"),
-    progress: bounds(blocks, "progress"),
-  };
-  const matches = [];
-  for (let start = 0; start + n <= blocks.length; start++) {
-    const window = blocks.slice(start, start + n);
-    if (window[0].residual_vector_norm === 0 || !evaluateSpec(spec, window, context).pass) continue;
-    matches.push(window.map((block) => ({ ...block, id: sessionId, segmentId: `${sessionId}_${start}` })));
-  }
-  return matches;
 }
 
 export function attributeIdsSignature(attributes = []) {

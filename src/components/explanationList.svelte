@@ -279,7 +279,7 @@
 
   $: rankingGroups = (() => {
     if (!draft) return [];
-    const { attributes, weights, isFallback } = specWeights(draft, featureCatalog);
+    const { attributes, weights, isFallback } = specWeights(draft, featureCatalog, 1);
     if (isFallback) return [];
     const grouped = new Map();
     attributes.forEach((attr, i) => {
@@ -566,7 +566,13 @@
     <div class="spec-section">
       <div class="section-label">Ranking Weights</div>
       {#if rankingGroups.length === 0}
-        <div class="empty-note">No ranking rules: results are ranked by writing progress, semantic change, semantic trend and duration, equally.</div>
+        {@const names = specWeights(draft, featureCatalog, 1).attributes
+          .filter(({ scope }) => scope.window || scope.offset === 0)
+          .map(({ id }) => ({ progress_0: "writing progress", semantic_change_0: "semantic change",
+            semantic_trend: "semantic trend", time_0: "duration" })[id])}
+        <div class="empty-note">{names.length
+          ? `No ranking rules: results are ranked by ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`}, equally.`
+          : "No ranking rules: results are shown in their original order."}</div>
       {:else}
         {#each rankingGroups as group (group.key)}
           <div class="spec-row rank-row">

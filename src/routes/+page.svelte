@@ -54,7 +54,7 @@
   import ColorSettingsPanel from "../components/ColorSettingsPanel.svelte";
   import ExplanationList from "../components/explanationList.svelte";
   import { convertChartBlocksToCatalogBlocks, DEFAULT_FEATURE_CATALOG_CSV, hashPrompt, loadFeatureCatalog } from "$lib/interpreterPrompt.js";
-  import { dropConstraintOnlyAttributes } from "$lib/patternSpec.js";
+  import { dropConstraintOnlyAttributes, estimateSpecSearchCost, findSpecSegments, mergeOverlappingWindows } from "$lib/patternSpec.js";
   import { loadApiKey, sendChat } from "$lib/chat.js";
   import {
     REFINE_SYSTEM_PROMPT,
@@ -64,7 +64,6 @@
   } from "$lib/refinePrompt.js";
   import {
     createSpecRerankRunner,
-    findSpecSegments,
     makeSpecSearchRecord,
     prioritySignature,
     attributeIdsSignature,
@@ -76,8 +75,14 @@
   let specInterpretation = null;
   let specRankState = null;
   let lastSearchedFilterSig = null;
-  const filterSignature = (interp) =>
-    interp?.draft ? JSON.stringify({ c: interp.draft.constraints, p: interp.pendingIds ?? [] }) : null;
+  const tooManyWindows = "This pattern allows too many window lengths to search. Narrow the length range.";
+  const filterSignature = (interp) => {
+    if (!interp?.draft) return null;
+    const { constraints, span } = interp.draft;
+    return JSON.stringify({ constraints, pending: interp.pendingIds ?? [], span: {
+      ...span, anchors: span.anchors.map(({ id, selector, after, predicate }) => ({ id, selector, after, predicate })),
+    } });
+  };
   let isReranking = false;
   $: isRankingBusy = isSearch === 1 || isReranking;
   const specRerankRunner = createSpecRerankRunner((draft, { candidates, referenceBlocks, options }) =>
@@ -314,6 +319,11 @@
   let lastInterpretation = null;
   // How the current search results were produced; set when a search starts, saved with the pattern.
   let searchSpec = null;
+  const isVariableSpecSearch = (record) => record?.mode === "spec" &&
+    record.spec.span.min_blocks !== record.spec.span.max_blocks;
+  const displayedResultCount = (record, results, removed) =>
+    isVariableSpecSearch(record) && removed.size
+      ? results.filter((group) => !removed.has(group[0]?.segmentId)).length : results.length;
 
   // Reset playback state when session changes
   let lastPlaybackSessionId = null;
@@ -1806,6 +1816,7 @@
       const specRecord = mode === "spec" ? makeSpecSearchRecord(interpretation, count, catalog) : null;
       searchSpec = specRecord ?? { mode: "manual" }; // manual settings are in searchDetail.flag
       const spec = specRecord?.spec;
+      const searchedFilterSig = spec ? filterSignature(interpretation) : null;
       const reference = spec ? convertChartBlocksToCatalogBlocks(sessionData.data).blocks : null;
       if (!spec) console.log("Search with manual checks...");
       const datasetInfo = datasets.find((d) => d.name === selectedDataset);
@@ -1896,8 +1907,14 @@
         console.log("Use json files for search");
       }
       if (mode === "spec" && token !== catalogToken) return;
+      const sessionBlocks = (data) => Array.isArray(data) ? data : data.chartData || data.totalSimilarityData || [];
+      if (isVariableSpecSearch(specRecord)) {
+        const { windows, maxBlockCopies } = estimateSpecSearchCost(segmentSources.map(({ data }) => sessionBlocks(data).length), spec.span);
+        if (windows > 200_000 || maxBlockCopies > 2_000_000) throw new Error(tooManyWindows);
+      }
       const allSessionBlocks = []; // every session's blocks, for the ranking statistics
       const candidates = [];
+      const metadata = spec ? new Map() : null;
       const referenceId = sessionData.sessionId ?? sessionId;
       let referenceSessionBlocks;
       for (const { sessionId, data } of segmentSources) {
@@ -1908,15 +1925,13 @@
         }
         delete data.paragraphColor;
         delete data.textElements;
-        const dataToProcess = Array.isArray(data)
-          ? data
-          : data.chartData || data.totalSimilarityData || [];
+        const dataToProcess = sessionBlocks(data);
         allSessionBlocks.push(dataToProcess);
         if (spec) {
           if (sessionId === referenceId) referenceSessionBlocks = dataToProcess;
           const sessionSpan = specSessionSpan(dataToProcess);
-          for (const blocks of findSpecSegments(dataToProcess, spec, sessionId, catalog)) {
-            candidates.push({ segmentId: blocks[0].segmentId, blocks, sessionId, sessionSpan });
+          for (const blocks of findSpecSegments(dataToProcess, spec, sessionId, catalog, metadata)) {
+            candidates.push({ ...metadata.get(blocks[0].segmentId), blocks, sessionSpan });
             results.push(blocks);
           }
           continue;
@@ -1963,24 +1978,30 @@
       if (spec) {
         specRankState = {
           reference: sessionData.data,
+          filterSig: searchedFilterSig,
           ...rankInputs,
+          metadata,
           idToData,
           attributeIdsSignature: attributeIdsSignature(spec.attributes),
           prioritiesSignature: prioritySignature(spec.attributes),
         };
         lastSearchedFilterSig = {
           reference: sessionData.data,
-          sig: filterSignature(interpretation),
+          sig: searchedFilterSig,
         };
       }
-      const fullData = finalScore.map(([segmentId]) => idToData[segmentId]);
+      const fullData = spec
+        ? mergeOverlappingWindows(finalScore.map(([id]) => metadata.get(id)), { spec })
+          .map(({ segmentId }) => idToData[segmentId])
+        : finalScore.map(([segmentId]) => idToData[segmentId]);
       searchCount = fullData.length;
       patternDataLoad(fullData, 30, seq);
     } catch (error) {
       if (!specRerankRunner.isCurrent(seq)) return;
       isSearch = 0;
       console.error("Search failed", error);
-      if (mode === "spec") alert("Pattern search failed. Please check the console for details.");
+      if (mode === "spec") alert(error.message === tooManyWindows
+        ? tooManyWindows : "Pattern search failed. Please check the console for details.");
     }
   }
 
@@ -4243,6 +4264,11 @@
         return;
       }
 
+      // G6 relaxes this guard to validated variable bounds.
+      const changedBounds = ["min_blocks", "max_blocks"].filter((key) => revised.spec.span[key] !== original.span[key]);
+      if (changedBounds.length) throw new Error(`Invalid pattern spec: ${changedBounds
+        .map((key) => `span.${key}: must equal the positive reference length`).join("; ")}`);
+
       // The detail panel can be opened without a current session, or from another session.
       let session = $clickSession?.sessionId === sessionId ? $clickSession : $storeSessionData.get(sessionId);
       if (!session) {
@@ -4668,14 +4694,21 @@
 
   async function rerankSpecResults(detail) {
     const state = specRankState;
-    if (!state || state.reference !== detail.reference || !detail.draft) return;
+    if (!state || state.reference !== detail.reference || !detail.draft ||
+        state.filterSig !== filterSignature(detail)) return;
     const seq = specRerankRunner.nextSeq();
     isReranking = true;
     isLoadingMore = false;
     try {
       await specRerankRunner.run(detail.draft, state, async (finalScore) => {
-        if (specRankState !== state) return;
-        const fullData = finalScore.map(([segmentId]) => state.idToData[segmentId]);
+        if (specRankState !== state || state.filterSig !== filterSignature(specInterpretation)) return;
+        const variable = isVariableSpecSearch(searchSpec);
+        const fullData = variable
+          ? mergeOverlappingWindows(finalScore.map(([id]) => state.metadata.get(id)), {
+            spec: detail.draft, removedIds: removedResultIds,
+          }).map(({ segmentId }) => state.idToData[segmentId])
+          : finalScore.map(([segmentId]) => state.idToData[segmentId]);
+        if (variable) searchCount = fullData.length;
         specRankState = {
           ...state,
           prioritiesSignature: prioritySignature(detail.draft.attributes),
@@ -4686,7 +4719,8 @@
             spec: { ...searchSpec.spec, attributes: detail.draft.attributes },
           };
         }
-        if (fullData.length > 0) {
+        if (variable && fullData.length && get(showResultCount) === 0) showResultCount.set(Math.min(15, fullData.length));
+        if (variable || fullData.length) {
           await patternDataLoad(fullData, Math.max(30, get(showResultCount)), seq);
         }
       }, seq);
@@ -4718,6 +4752,7 @@
     if (
       specRankState &&
       specRankState.reference === detail.reference &&
+      specRankState.filterSig === filterSignature(detail) &&
       searchSpec?.mode === "spec" &&
       isSearch === 2 &&
       shouldRerankSpec(prevDraft, detail.draft, specRankState)
@@ -5726,7 +5761,8 @@
                       <!-- {/if} -->
                     <!-- </div> -->
                   <!-- {/if} -->
-                  {#if $patternDataList.length > 0 && isSearch == 2}
+                  {#if isSearch == 2 && ($patternDataList.length > 0 ||
+                    (isVariableSpecSearch(searchSpec) && loadedResultCount < allSearchResults.length))}
                     <div
                       style="display: flex; justify-content: space-between; align-items: center;"
                     >
@@ -5735,9 +5771,9 @@
                         Showing {Math.min(
                           $showResultCount,
                           $patternDataList.length,
-                        )} of {allSearchResults.length} results
+                        )} of {displayedResultCount(searchSpec, allSearchResults, removedResultIds)} results
                         {#if loadedResultCount < allSearchResults.length}
-                          (Loaded {loadedResultCount})
+                          (Loaded {isVariableSpecSearch(searchSpec) ? $patternDataList.length : loadedResultCount})
                         {/if}
                       </span>
                     </div>
