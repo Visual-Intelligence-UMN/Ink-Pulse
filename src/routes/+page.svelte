@@ -4891,6 +4891,8 @@
                   isImporting = true;
                   try {
                     await triggerImport();
+                  } catch {
+                    alert("Could not import this file.");
                   } finally {
                     isImporting = false;
                   }

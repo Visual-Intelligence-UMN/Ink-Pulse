@@ -45,7 +45,7 @@
   // let overallSemScoreSummaryData = init.overallSemScoreSummaryData;
   let patternData = featureData;
   let flag = "overall";
-  let selectedIdDataset = `${init.id}::${init.dataset}`;
+  let selectedIdDataset = init ? `${init.id}::${init.dataset}` : "";
   $: title = [
     pattern?.name,
     normalizeName(findPatternByKey(selectedIdDataset)?.name),
@@ -79,6 +79,7 @@
   }
 
   function findPatternByKey(key) {
+    if (!key) return;
     const [id, dataset] = key.split("::");
     return searchPatternSet.find((p) => p.id === id && p.dataset === dataset);
   }
@@ -153,6 +154,7 @@
   );
   $: {
     if (
+      selectedIdDataset &&
       !filteredPatterns.find(
         (p) => `${p.id}::${p.dataset}` === selectedIdDataset,
       )

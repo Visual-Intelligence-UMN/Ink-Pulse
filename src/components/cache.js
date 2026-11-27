@@ -158,6 +158,43 @@ export async function exportSinglePattern(patternId) {
 }
 
 const patternKey = (item) => `${item?.id ?? 'unknown'}::${item?.dataset ?? 'default'}`;
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isImportKey = (key) => typeof key === 'string' || typeof key === 'number' ||
+  (Array.isArray(key) && key.every(isImportKey));
+
+export function parseImportFile(text) {
+  const fail = (error) => ({ ok: false, items: [], errors: [error] });
+  let items;
+  try {
+    items = JSON.parse(text);
+  } catch {
+    return fail('The file does not contain valid JSON.');
+  }
+  if (!Array.isArray(items)) return fail('Expected an array of import entries.');
+
+  let hasPatterns = false;
+  for (const entry of items) {
+    if (!isObject(entry) || !isImportKey(entry.key) || !Object.hasOwn(entry, 'value')) {
+      return fail('Each import entry must have a valid key and a value.');
+    }
+    if (entry.key !== CACHE_KEY) continue;
+    hasPatterns = true;
+    if (!Array.isArray(entry.value)) return fail('searchPatternSet must contain an array.');
+    for (const item of entry.value) {
+      if (!isObject(item) || typeof item.id !== 'string' || !item.id.length ||
+          typeof item.dataset !== 'string' || !item.dataset.length) {
+        return fail('Each pattern must have a non-empty id and dataset.');
+      }
+    }
+  }
+  if (!hasPatterns) return fail('The file is missing a searchPatternSet entry.');
+  return { ok: true, items, errors: [] };
+}
+
+export function mergePatternItems(existing, incoming) {
+  const existingKeys = new Set(existing.map(patternKey));
+  return [...existing, ...incoming.filter(item => !existingKeys.has(patternKey(item)))];
+}
 
 async function importDBFromFile(file) {
   return new Promise((resolve, reject) => {
@@ -168,7 +205,11 @@ async function importDBFromFile(file) {
         if (!(raw instanceof ArrayBuffer)) {
           throw new Error('Invalid file format: expected binary data');
         }
-        const importedItems = JSON.parse(new TextDecoder().decode(raw));
+        const { ok, items, errors } = parseImportFile(new TextDecoder().decode(raw));
+        if (!ok) throw new Error(errors.join(' '));
+        const importedItems = items.filter(entry => entry.key !== CACHE_KEY);
+        const patterns = items.flatMap(entry => entry.key === CACHE_KEY ? entry.value : []);
+        importedItems.push({ key: CACHE_KEY, value: patterns });
 
         const db = await openDB();
         const tx = db.transaction(STORE_NAME, 'readwrite');
@@ -183,13 +224,8 @@ async function importDBFromFile(file) {
 
             if (key === CACHE_KEY) {
               const existingItems = Array.isArray(existingValue) ? existingValue : [];
-              const incomingItems = Array.isArray(importedValue) ? importedValue : [];
-
-              const existingKeys = new Set(existingItems.map(item => patternKey(item)));
-              const newItems = incomingItems.filter(item => !existingKeys.has(patternKey(item)));
-              mergedValue = [...existingItems, ...newItems];
-
-              console.log(`Merged ${newItems.length} new items into ${key}`);
+              mergedValue = mergePatternItems(existingItems, importedValue);
+              console.log(`Merged ${mergedValue.length - existingItems.length} new items into ${key}`);
             } else if (Array.isArray(existingValue) && Array.isArray(importedValue)) {
               mergedValue = [...existingValue, ...importedValue];
             } else if (
