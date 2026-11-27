@@ -6,6 +6,7 @@
   /** @type {any} */
   export let interpretation = null;
   export let disabled = false;
+  export let featureCatalog;
   export let isEdited = false;
   const dispatch = createEventDispatcher();
   $: draft = interpretation?.draft;
@@ -137,25 +138,34 @@
     return "block";
   }
 
-  function formatFeatureRef(ref, defaultFeature, anchorMap) {
+  $: featureLabel = makeFeatureLabel(featureCatalog);
+  function makeFeatureLabel(catalog) {
+    return (id, fallback = FEATURE_LABELS[id] ?? id, suffix = "") => {
+      const label = catalog.find((entry) => entry.id === id)?.label;
+      const baseLabel = id === "source" ? "Source" : FEATURE_LABELS[id]?.replace(/\b\w/g, (letter) => letter.toUpperCase());
+      return label && label !== baseLabel ? `${label}${suffix}` : fallback;
+    };
+  }
+
+  function formatFeatureRef(ref, defaultFeature, anchorMap, label) {
     const blockText = formatBlockRef(ref, anchorMap);
     const featureId = ref?.feature_id ?? defaultFeature;
     if (featureId !== defaultFeature) {
-      return `${FEATURE_LABELS[featureId] ?? featureId} at ${blockText}`;
+      return `${label(featureId)} at ${blockText}`;
     }
     return blockText;
   }
 
-  function formatPredicate(pred) {
+  function formatPredicate(pred, label) {
     if (!pred) return "";
     if (pred.feature_id === "source" && pred.operator === "=") {
       return `${sourceLabel(pred.value)} block`;
     }
-    return `${FEATURE_LABELS[pred.feature_id] ?? pred.feature_id} ${formatOp(pred.operator)} ${formatValue(pred.feature_id, pred.value)}`;
+    return `${label(pred.feature_id)} ${formatOp(pred.operator)} ${formatValue(pred.feature_id, pred.value)}`;
   }
 
-  function formatConstraint(clause, anchorMap, expMap) {
-    const feat = FEATURE_LABELS[clause.feature_id] ?? clause.feature_id;
+  function formatConstraint(clause, anchorMap, expMap, label) {
+    const feat = label(clause.feature_id);
     const op = formatOp(clause.operator);
     switch (clause.type) {
       case "source": {
@@ -171,7 +181,7 @@
         return `${feat} at ${formatBlockRef(clause.left, anchorMap)} ${op} ${formatValue(clause.feature_id, clause.right?.value)}`;
       case "pairwise": {
         const leftText = formatBlockRef(clause.left, anchorMap);
-        const rightText = formatFeatureRef(clause.right, clause.feature_id, anchorMap);
+        const rightText = formatFeatureRef(clause.right, clause.feature_id, anchorMap, label);
         return `${feat}: ${leftText} ${op} ${rightText}`;
       }
       case "trend": {
@@ -180,14 +190,14 @@
         return `${who}${feat.toLowerCase()} trend: ${dir}`;
       }
       case "count":
-        return `Count of (${formatPredicate(clause.left?.predicate)}) ${op} ${clause.right?.value}`;
+        return `Count of (${formatPredicate(clause.left?.predicate, label)}) ${op} ${clause.right?.value}`;
       case "aggregate": {
         const agg = clause.left?.aggregate ?? "value";
         const who = clause.left?.source ? `${sourceLabel(clause.left.source)} ` : "";
         let rightText;
         if (clause.right && "aggregate" in clause.right) {
           const rFeatId = clause.right.feature_id ?? clause.feature_id;
-          const rFeat = FEATURE_LABELS[rFeatId] ?? rFeatId;
+          const rFeat = label(rFeatId);
           const rWho = clause.right.source ? `${sourceLabel(clause.right.source)} ` : "";
           rightText = `${clause.right.aggregate} ${rWho}${rFeat.toLowerCase()}`;
         } else {
@@ -196,7 +206,7 @@
         return `${agg} ${who}${feat.toLowerCase()} ${op} ${rightText}`;
       }
       case "session-position": {
-        const axisLabel = clause.feature_id === "time" ? "elapsed time" : "writing progress";
+        const axisLabel = label(clause.feature_id, clause.feature_id === "time" ? "elapsed time" : "writing progress");
         const pct = Number.isFinite(clause.right?.value)
           ? `${+(clause.right.value * 100).toFixed(1)}% of session`
           : String(clause.right?.value);
@@ -237,7 +247,7 @@
         key: `group:source:${singleSourceClauses.map((x) => x.clause.id).join(",")}`,
         kind: "source-group",
         feature: "source",
-        badge: "Source",
+        badge: featureLabel("source", "Source"),
         ids: singleSourceClauses.map((x) => x.clause.id),
         text: parts.join(", "),
       });
@@ -248,10 +258,10 @@
         key: `clause:${clause.id}`,
         kind: clause.type === "ratio" ? "ratio" : "constraint",
         feature: clause.feature_id,
-        badge: featureStyleMap[clause.feature_id]?.label ?? clause.type,
+        badge: featureLabel(clause.feature_id, featureStyleMap[clause.feature_id]?.label ?? clause.type),
         clause,
         ids: [clause.id],
-        text: clause.type === "ratio" ? "" : formatConstraint(clause, anchorsById, explanations),
+        text: clause.type === "ratio" ? "" : formatConstraint(clause, anchorsById, explanations, featureLabel),
       });
     }
 
@@ -267,10 +277,10 @@
       fixedAnchors.push({
         id: anchor.id,
         feature: anchor.predicate.feature_id,
-        badge: featureStyleMap[anchor.predicate.feature_id]?.label ?? "Fixed",
+        badge: featureLabel(anchor.predicate.feature_id, featureStyleMap[anchor.predicate.feature_id]?.label ?? "Fixed"),
         text: isSourceEq
           ? `Block ${anchor.offset + 1} is ${sourceLabel(anchor.predicate.value)}`
-          : `Block ${anchor.offset + 1}: ${formatPredicate(anchor.predicate)}`,
+          : `Block ${anchor.offset + 1}: ${formatPredicate(anchor.predicate, featureLabel)}`,
       });
     }
 
@@ -297,7 +307,7 @@
       const meta = RANK_KEY_META[key];
       items.push({
         key,
-        label: meta.label,
+        label: featureLabel(meta.feature, meta.label, key === "tr" ? " trend" : ""),
         feature: meta.feature,
         priority,
         mixed: priorities.size > 1,
@@ -536,7 +546,7 @@
                       <option value="__custom__">Custom…</option>
                     </select>
                   {/if}
-                  {formatFeatureRef(clause.left?.denominator, clause.feature_id, anchorsById)}
+                  {formatFeatureRef(clause.left?.denominator, clause.feature_id, anchorsById, featureLabel)}
                 </span>
                 {#if pending}
                   <span class="pending-pill">

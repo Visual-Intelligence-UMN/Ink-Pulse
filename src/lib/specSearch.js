@@ -1,25 +1,24 @@
-import { FEATURE_CATALOG } from "./featureCatalog.js";
 import { evaluateSpec, validateSpec } from "./patternSpec.js";
 import { weightsFromSpec } from "./ranking.js";
 
 export const USE_SPEC_INTERPRETER = true;
 
 // Check the multiplier itself, not whether unrelated clauses match the reference.
-export function pendingRatioIds(spec, reference, sessionContext) {
+export function pendingRatioIds(spec, reference, sessionContext, catalog) {
   return spec.constraints.filter((clause) =>
     clause.type === "ratio" &&
     clause.provenance !== "analyst-confirmed" &&
     !evaluateSpec({ ...spec, constraints: [clause] }, reference, {
-      ...sessionContext, catalog: FEATURE_CATALOG,
+      ...sessionContext, catalog,
     }).pass,
   ).map(({ id }) => id);
 }
 
-export function describeRatio(clause, pending) {
+export function describeRatio(clause, pending, catalog) {
   const { numerator, denominator } = clause.left;
   const value = (ref) => {
     const feature = ref.feature_id ?? clause.feature_id;
-    const label = FEATURE_CATALOG.find(({ id }) => id === feature)?.label ?? feature;
+    const label = catalog.find(({ id }) => id === feature)?.label ?? feature;
     const block = ref.anchor_id ? `anchor ${ref.anchor_id}` : `block ${ref.offset + 1}`;
     return `${label} at ${block}`;
   };
@@ -31,10 +30,10 @@ export function describeRatio(clause, pending) {
 }
 
 // Use only schema-defined clauses in the executable spec and in saved patterns.
-export function executableSpec(draft, pendingIds) {
+export function executableSpec(draft, pendingIds, catalog) {
   const pending = draft.constraints.filter(({ id }) => pendingIds.includes(id));
   const textById = new Map(draft.constraints.filter((clause) => clause.type === "ratio")
-    .map((clause) => [clause.id, describeRatio(clause, pendingIds.includes(clause.id))]));
+    .map((clause) => [clause.id, describeRatio(clause, pendingIds.includes(clause.id), catalog)]));
   const deferred = new Set(pending.filter(({ operator }) => operator === "=").map(({ id }) => id));
   const seen = new Set();
   const explanations = draft.explanations.filter(({ target_id }) => !deferred.has(target_id))
@@ -54,7 +53,7 @@ export function executableSpec(draft, pendingIds) {
     ...draft, constraints, explanations,
     unresolved: [...draft.unresolved, ...pending.map((clause) => ({
       term: `Ratio ${clause.id}`,
-      message: `${describeRatio(clause, true)} Pick a multiplier to apply a ratio filter.`,
+      message: `${describeRatio(clause, true, catalog)} Pick a multiplier to apply a ratio filter.`,
     }))],
   };
 }
@@ -73,10 +72,10 @@ export function confirmRatio(draft, id, value) {
   };
 }
 
-export function makeSpecSearchRecord(interpretation, count) {
+export function makeSpecSearchRecord(interpretation, count, catalog) {
   const { draft, pendingIds, userInput, llmRequest, llmResponse, systemPromptHash } = interpretation;
-  const spec = executableSpec(draft, pendingIds);
-  const validation = validateSpec(spec, { catalog: FEATURE_CATALOG, referenceLength: count });
+  const spec = executableSpec(draft, pendingIds, catalog);
+  const validation = validateSpec(spec, { catalog, referenceLength: count });
   if (!validation.ok) throw new Error(`Invalid pattern spec: ${validation.errors.join("; ")}`);
   return { mode: "spec", spec, userInput, llmRequest, llmResponse, systemPromptHash };
 }
@@ -96,10 +95,10 @@ function bounds(blocks, axis) {
   return { start, end };
 }
 
-export function findSpecSegments(blocks, spec, sessionId) {
+export function findSpecSegments(blocks, spec, sessionId, catalog) {
   const n = spec.span.min_blocks;
   const context = {
-    catalog: FEATURE_CATALOG,
+    catalog,
     time: bounds(blocks, "time"),
     progress: bounds(blocks, "progress"),
   };

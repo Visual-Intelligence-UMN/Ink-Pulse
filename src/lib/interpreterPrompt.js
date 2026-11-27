@@ -1,4 +1,60 @@
-import { BLOCK_DEFINITION, FEATURE_CATALOG } from "./featureCatalog.js";
+import Papa from "papaparse";
+
+export const BLOCK_DEFINITION =
+  'A block is one contiguous writing segment by a single contributor ("user" = Human, "api" = AI) ' +
+  "within a co-writing session. Reference blocks are ordered chronologically with 0-based indices " +
+  "0..N-1. Each block records its contributor (source), writing progress delta (0-1 fraction of final " +
+  "session text), semantic change (residual_vector_norm), and duration in seconds (0 is a valid " +
+  "recorded duration for instant AI insertions, not missing data). When provided, " +
+  "session_relative_position is the block start's normalized elapsed-time position in [0, 1] across " +
+  "the whole session.";
+
+export const DEFAULT_FEATURE_CATALOG_CSV = `id,label,level,value_type,unit,normalization,provenance,role,meaning,source,scalar,pairwise,ratio,trend,count,aggregate,session-position
+source,Source,block,source,categorical,categorical,block.source,descriptor,"Contributor of the block: ""user"" (Human) or ""api"" (AI). Supports single-block equality, full-window sequence lock ({sequence: true} = {reference: true}) for turn-taking order, and counting matching blocks.",=,,,,,= < <= > >=,,
+progress,Writing Progress,block,number,ratio_0_1,robust_iqr,end_progress - start_progress,descriptor,"Fraction of total session text added during the block on a 0-1 scale (e.g., 0.05 = 5% of final text, not percentage points). For session-position, normalized start progress in [0, 1] across the whole session.",,= < <= > >=,= < <= > >=,= < <= > >=,< >,= < <= > >=,= < <= > >=,= < <= > >=
+semantic_change,Semantic Change,block,number,residual_vector_norm,robust_iqr,residual_vector_norm,descriptor,"Novelty or semantic shift introduced by the block, measured as residual_vector_norm (nonnegative number, typically 0 to ~1).",,= < <= > >=,= < <= > >=,= < <= > >=,< >,= < <= > >=,= < <= > >=,
+time,Duration,block,number,seconds,none,end_time - start_time,constraint-only,"Block duration in seconds (end_time - start_time; 0 is a valid recorded duration for AI insertions, not missing). Constraint-only: never use as a ranking attribute. For session-position, normalized elapsed time in [0, 1] at block start across the whole session.",,= < <= > >=,= < <= > >=,= < <= > >=,< >,= < <= > >=,= < <= > >=,= < <= > >=
+`;
+const columns = DEFAULT_FEATURE_CATALOG_CSV.split("\n", 1)[0].split(",");
+const operationColumns = columns.slice(9);
+const parseCatalog = (text) => Papa.parse(text, { header: true, delimiter: ",", skipEmptyLines: "greedy" });
+function catalogEntry(row) {
+  const { id, label, level, value_type, unit, normalization, provenance, role, meaning } = row;
+  const operations = Object.fromEntries(operationColumns.flatMap((key) =>
+    row[key].trim() ? [[key, row[key].trim().split(/\s+/)]] : []));
+  return { id, label, level, value_type, unit, operations, normalization, provenance, role, meaning };
+}
+const defaultCatalog = parseCatalog(DEFAULT_FEATURE_CATALOG_CSV).data.map(catalogEntry);
+
+export function loadFeatureCatalog(csvText, _opts = {}) {
+  const fallback = (...errors) => ({ catalog: defaultCatalog, errors });
+  try {
+    if (typeof csvText !== "string" || !csvText.trim()) return fallback("Empty feature catalog CSV");
+    const { data, errors, meta } = parseCatalog(csvText);
+    const missing = columns.filter((key) => !meta.fields?.includes(key));
+    if (missing.length) return fallback(`Missing catalog columns: ${missing.join(", ")}`);
+    if (errors.length) return fallback(...errors.map(({ message }) => message));
+    if (Object.keys(meta.renamedHeaders ?? {}).length) return fallback("Duplicate catalog columns");
+    const seen = new Set();
+    const catalog = [];
+    for (const row of data) {
+      const { id } = row;
+      if (!/^[a-z][a-z0-9_]*$/.test(id) || seen.has(id)) return fallback(`Invalid or duplicate feature id: ${id}`);
+      seen.add(id);
+      const builtIn = defaultCatalog.find((feature) => feature.id === id);
+      const entry = catalogEntry(row);
+      if (!builtIn || ["level", "value_type", "unit", "normalization", "provenance"].some((key) => entry[key] !== builtIn[key]) ||
+          (entry.role !== builtIn.role && entry.role !== "constraint-only") ||
+          Object.entries(entry.operations).some(([key, ops]) => ops.some((op) => !builtIn.operations[key]?.includes(op)))) {
+        console.warn(builtIn ? `Unsupported catalog row for ${id}; using the built-in row` : `Unknown catalog feature: ${id}`);
+        if (builtIn) catalog.push(builtIn);
+      } else catalog.push(entry);
+    }
+    return catalog.length ? { catalog, errors: [] } : fallback("No usable catalog rows");
+  } catch (error) {
+    return fallback(String(error));
+  }
+}
 
 // Fig. 10 system prompt with only the required adaptations for fixed-window execution,
 // reference-bound anchors, ratio defaults, primary/secondary attributes, and explicit source sequence.
@@ -313,7 +369,7 @@ function serializeReferenceBlock(block, index, sessionContext) {
 export function buildInterpreterInput(
   description,
   referenceBlocks,
-  catalog = FEATURE_CATALOG,
+  catalog = defaultCatalog,
   options = {},
 ) {
   const blocks = Array.isArray(referenceBlocks) ? referenceBlocks : [];

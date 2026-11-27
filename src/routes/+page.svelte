@@ -51,9 +51,8 @@
   import sourceColorManager from "../components/sourceColorManager.js";
   import ColorSettingsPanel from "../components/ColorSettingsPanel.svelte";
   import ExplanationList from "../components/explanationList.svelte";
-  import { convertChartBlocksToCatalogBlocks, hashPrompt } from "$lib/interpreterPrompt.js";
+  import { convertChartBlocksToCatalogBlocks, DEFAULT_FEATURE_CATALOG_CSV, hashPrompt, loadFeatureCatalog } from "$lib/interpreterPrompt.js";
   import { loadApiKey, sendChat } from "$lib/chat.js";
-  import { FEATURE_CATALOG } from "$lib/featureCatalog.js";
   import {
     REFINE_SYSTEM_PROMPT,
     buildRefineInput,
@@ -305,6 +304,9 @@
   let lastSession = null;
   let datasets = [];
   let selectedDataset = "creative";
+  let catalogToken = null;
+  $: featureCatalog = catalogToken?.catalog ?? [];
+  const getCatalogToken = () => catalogToken;
   let interpretedQuery = null;
   // The last interpreted query (user text, LLM request and answer, explanations, filters, SQL).
   let lastInterpretation = null;
@@ -761,7 +763,28 @@
     });
   }
 
+  async function readCatalogCSV(path) {
+    const response = await fetch(path);
+    if (!response.ok) return undefined;
+    const text = await response.text();
+    return text.trimStart().startsWith("<") ? undefined : text;
+  }
+
+  async function fetchFeatureCatalog(dataset, readOwnCSV) {
+    let result;
+    try {
+      const text = await readOwnCSV() ?? await readCatalogCSV(`${base}/dataset/feature_catalog.csv`);
+      result = loadFeatureCatalog(text ?? DEFAULT_FEATURE_CATALOG_CSV);
+    } catch (error) {
+      result = { catalog: loadFeatureCatalog(DEFAULT_FEATURE_CATALOG_CSV).catalog, errors: [String(error)] };
+    }
+    if (dataset !== selectedDataset) return;
+    catalogToken = { dataset, ...result };
+    if (result.errors.length) console.error("Could not read feature catalog:", dataset, result.errors);
+  }
+
   const fetchCSVData = async () => {
+    const dataset = selectedDataset;
     try {
       const datasetInfo = datasets.find((d) => d.name === selectedDataset);
       if (!datasetInfo) return [];
@@ -772,6 +795,7 @@
         if (!response.ok) throw new Error("Failed to fetch CSV data");
         const text = await response.text();
         const parsedData = Papa.parse(text, { header: true }).data;
+        await fetchFeatureCatalog(dataset, () => readCatalogCSV(`${base}/dataset/${dataset}/feature_catalog.csv`));
 
         return parsedData;
       }
@@ -782,6 +806,7 @@
         if (!sessionFile) throw new Error("session.csv not found in zip");
         const text = await sessionFile.async("string");
         const parsedData = Papa.parse(text, { header: true }).data;
+        await fetchFeatureCatalog(dataset, () => zip.file(`${dataset}/feature_catalog.csv`)?.async("string"));
 
         return parsedData;
       }
@@ -1713,6 +1738,9 @@
     const interpretation = specInterpretation?.reference === sessionData.data ? specInterpretation : null;
     if (specEnabled && interpretation?.pending) return;
     const mode = selectSearchMode(specEnabled, Boolean(interpretation?.draft), interpretedQuery);
+    const token = catalogToken;
+    const catalog = featureCatalog;
+    if (mode === "spec" && (!token || interpretation.catalogToken !== token)) return;
     specRankState = null;
     lastSearchedFilterSig = null;
     const seq = specRerankRunner.nextSeq();
@@ -1773,7 +1801,7 @@
       return;
     }
     try {
-      const specRecord = mode === "spec" ? makeSpecSearchRecord(interpretation, count) : null;
+      const specRecord = mode === "spec" ? makeSpecSearchRecord(interpretation, count, catalog) : null;
       searchSpec = specRecord ?? { mode: "manual" }; // manual settings are in searchDetail.flag
       const spec = specRecord?.spec;
       const reference = spec ? convertChartBlocksToCatalogBlocks(sessionData.data).blocks : null;
@@ -1865,6 +1893,7 @@
         }
         console.log("Use json files for search");
       }
+      if (mode === "spec" && token !== catalogToken) return;
       const allSessionBlocks = []; // every session's blocks, for the ranking statistics
       for (const { sessionId, data } of segmentSources) {
         if (Array.isArray(data.chartData)) {
@@ -1879,7 +1908,7 @@
           : data.chartData || data.totalSimilarityData || [];
         allSessionBlocks.push(dataToProcess);
         if (spec) {
-          results.push(...findSpecSegments(dataToProcess, spec, sessionId));
+          results.push(...findSpecSegments(dataToProcess, spec, sessionId, catalog));
           continue;
         }
         const segments = findSegments(dataToProcess, checks, count);
@@ -4169,7 +4198,9 @@
   async function handleRefine() {
     const saved = selectedPatternForDetail;
     const userInput = refineText.trim();
-    if (saved?.searchSpec?.mode !== "spec" || !userInput || refineRequest) return;
+    const token = catalogToken;
+    const catalog = featureCatalog;
+    if (!token || saved?.searchSpec?.mode !== "spec" || !userInput || refineRequest) return;
 
     const request = new AbortController();
     refineRequest = request;
@@ -4184,11 +4215,11 @@
       const selection = structuredClone(detail);
       const { blocks } = convertChartBlocksToCatalogBlocks(selection.data);
       const original = saved.searchSpec.spec;
-      validateRefineSpec(original, FEATURE_CATALOG, blocks.length);
-      const llmRequest = buildRefineInput(original, FEATURE_CATALOG, userInput);
+      validateRefineSpec(original, catalog, blocks.length);
+      const llmRequest = buildRefineInput(original, catalog, userInput);
       const llmResponse = await sendChat(REFINE_SYSTEM_PROMPT, llmRequest, loadApiKey(), request.signal);
-      if (request.signal.aborted) return;
-      const revised = resolveRefineResponse(llmResponse, original, FEATURE_CATALOG, blocks);
+      if (request.signal.aborted || token !== catalogToken) return;
+      const revised = resolveRefineResponse(llmResponse, original, catalog, blocks);
       if (!revised.spec) {
         refineMessage = (revised.unresolved || "Could not apply that change to this pattern.").replace(/^unrepresentable:\s*/i, "");
         return;
@@ -4198,7 +4229,7 @@
       let session = $clickSession?.sessionId === sessionId ? $clickSession : $storeSessionData.get(sessionId);
       if (!session) {
         await fetchData(sessionId, false);
-        if (request.signal.aborted) return;
+        if (request.signal.aborted || token !== catalogToken) return;
         session = $storeSessionData.get(sessionId);
       }
       if (!session) throw new Error("Could not restore the saved reference session.");
@@ -4212,6 +4243,7 @@
       handleBackFromDetail();
       // Mount the session charts first; the line chart clears its brush when it mounts.
       await tick();
+      if (token !== catalogToken) return;
 
       selection.count = blocks.length;
       selectedPatterns = { [sessionId]: selection };
@@ -4220,6 +4252,7 @@
       showResultCount.set(15);
       specInterpretation = {
         reference: selection.data,
+        catalogToken: token,
         draft: revised.spec,
         pendingIds: [],
         userInput,
@@ -4230,7 +4263,7 @@
       };
       await searchPattern(sessionId);
     } catch (error) {
-      if (!request.signal.aborted) refineError = `Could not refine pattern: ${error.message}`;
+      if (!request.signal.aborted && token === catalogToken) refineError = `Could not refine pattern: ${error.message}`;
     } finally {
       if (refineRequest === request) refineRequest = null;
     }
@@ -4306,6 +4339,8 @@
 
   function handleDatasetChange(event) {
     const value = event.target.value;
+    catalogToken = null;
+    if (searchSpec?.mode === "spec" || isReranking) invalidatePendingRanking();
     selectedDataset = value;
     window.location.href = `${window.location.pathname}?dataset=${selectedDataset}`;
   }
@@ -4645,7 +4680,8 @@
   }
 
   function handleSpecState({ detail }) {
-    if (!specEnabled || !Object.values(selectedPatterns).some((pattern) => pattern.data === detail.reference)) return;
+    if (!specEnabled || !catalogToken || detail.catalogToken !== catalogToken ||
+        !Object.values(selectedPatterns).some((pattern) => pattern.data === detail.reference)) return;
     const prevDraft = specInterpretation?.draft ?? null;
     const prevFilterSig = filterSignature(specInterpretation);
     specInterpretation = detail;
@@ -5508,6 +5544,8 @@
                             {#key specEnabled ? pattern.data : null}
                               <Interpreter
                                 {pattern}
+                                {featureCatalog}
+                                {getCatalogToken}
                                 on:parsedFilters={handleInterpreterFilters}
                                 on:display={handleInterpreterDisplay}
                                 on:specState={handleSpecState}
@@ -5517,7 +5555,11 @@
                           </div>
                         </div>
                         <div style="margin-top: 8px">
+                          {#if specEnabled && catalogToken?.errors.length}
+                            <div class="refine-notice" role="status">This dataset's feature list could not be read; the default list is used.</div>
+                          {/if}
                           <ExplanationList
+                            {featureCatalog}
                             exp_result={specEnabled ? null : exp_result}
                             interpretation={specEnabled && specInterpretation?.reference === pattern.data ? specInterpretation : null}
                             disabled={isRankingBusy}

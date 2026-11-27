@@ -11,7 +11,6 @@
     PROVIDERS,
     BEDROCK_MODEL,
   } from "../lib/chat.js";
-  import { FEATURE_CATALOG } from "../lib/featureCatalog.js";
   import {
     SPEC_SYSTEM_PROMPT,
     buildInterpreterInput,
@@ -33,6 +32,8 @@
   let isEditingKey = false;
 
   export let isTest = false;
+  export let featureCatalog;
+  export let getCatalogToken;
 
   // simple encryption function based on device fingerprint
   function encryptKey(key) {
@@ -467,27 +468,30 @@
   async function handleSendMessage() {
     if (inputMessage.trim() === "") return;
     const useSpec = USE_SPEC_INTERPRETER && !isTest;
-    if (useSpec && specPending) return;
+    const catalogToken = useSpec ? getCatalogToken() : null;
+    if (useSpec && (!catalogToken || specPending)) return;
     if (!useSpec) console.log("Sending message:", inputMessage);
     try {
       if (useSpec) {
+        const catalog = featureCatalog;
         specError = "";
         specPending = true;
-        dispatch("specState", { reference: rawPatternBlocks, pending: true });
+        dispatch("specState", { reference: rawPatternBlocks, catalogToken, pending: true });
         const userInput = inputMessage;
         const { blocks: catalogBlocks, sessionContext } =
           convertChartBlocksToCatalogBlocks(rawPatternBlocks, wholePatternBlocks);
         const request = buildInterpreterInput(
           userInput,
           catalogBlocks,
-          FEATURE_CATALOG,
+          catalog,
           { sessionContext },
         );
         const raw = await sendMessageToAPI(userInput, request);
+        if (catalogToken !== getCatalogToken()) return;
 
         const parsed = JSON.parse(raw);
         const validation = validateSpec(parsed, {
-          catalog: FEATURE_CATALOG,
+          catalog,
           referenceLength: catalogBlocks.length,
         });
         if (!validation.ok) {
@@ -499,8 +503,9 @@
         }
         dispatch("specState", {
           reference: rawPatternBlocks,
+          catalogToken,
           draft: bound.spec,
-          pendingIds: pendingRatioIds(bound.spec, catalogBlocks, sessionContext),
+          pendingIds: pendingRatioIds(bound.spec, catalogBlocks, sessionContext, catalog),
           userInput,
           llmRequest: request,
           llmResponse: raw,
@@ -540,8 +545,9 @@
       sendParsedFilters();
     } catch (err) {
       if (useSpec) {
+        if (catalogToken !== getCatalogToken()) return;
         specError = err.message;
-        dispatch("specState", { reference: rawPatternBlocks });
+        dispatch("specState", { reference: rawPatternBlocks, catalogToken });
       } else {
         console.error("Send failed:", err);
         result = { explanations: err.message, filters: [] };
