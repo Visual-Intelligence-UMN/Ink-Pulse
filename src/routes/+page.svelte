@@ -38,7 +38,9 @@
     computeRankingStats,
     blocksOf,
     hasActiveWeights,
-    weightsFromSpec,
+    computeSpecStats,
+    rankSpecCandidates,
+    specSessionSpan,
   } from "$lib/ranking.js";
   // import WeightPanel from "../components/weightPanel.svelte";
   import Papa from "papaparse";
@@ -52,6 +54,7 @@
   import ColorSettingsPanel from "../components/ColorSettingsPanel.svelte";
   import ExplanationList from "../components/explanationList.svelte";
   import { convertChartBlocksToCatalogBlocks, DEFAULT_FEATURE_CATALOG_CSV, hashPrompt, loadFeatureCatalog } from "$lib/interpreterPrompt.js";
+  import { dropConstraintOnlyAttributes } from "$lib/patternSpec.js";
   import { loadApiKey, sendChat } from "$lib/chat.js";
   import {
     REFINE_SYSTEM_PROMPT,
@@ -67,7 +70,6 @@
     attributeIdsSignature,
     selectSearchMode,
     shouldRerankSpec,
-    specRankingChecks,
     USE_SPEC_INTERPRETER,
   } from "$lib/specSearch.js";
 
@@ -78,8 +80,8 @@
     interp?.draft ? JSON.stringify({ c: interp.draft.constraints, p: interp.pendingIds ?? [] }) : null;
   let isReranking = false;
   $: isRankingBusy = isSearch === 1 || isReranking;
-  const specRerankRunner = createSpecRerankRunner((vectors, refVector, nextWeights) =>
-    calculateRankAuto(vectors, refVector, 4, 100, nextWeights, true),
+  const specRerankRunner = createSpecRerankRunner((draft, { candidates, referenceBlocks, options }) =>
+    rankSpecCandidates(candidates, referenceBlocks, draft, options),
   );
   $: specEnabled = USE_SPEC_INTERPRETER && !isTest;
 
@@ -1787,7 +1789,7 @@
     };
     let results = [];
     let patternVectors = [];
-    const checks = mode === "spec" ? specRankingChecks(interpretation.draft) : {
+    const checks = {
       progress: [isProgressChecked, writingProgressRange],
       time: [isTimeChecked, timeRange],
       source: [isSourceChecked, sourceRange],
@@ -1895,6 +1897,9 @@
       }
       if (mode === "spec" && token !== catalogToken) return;
       const allSessionBlocks = []; // every session's blocks, for the ranking statistics
+      const candidates = [];
+      const referenceId = sessionData.sessionId ?? sessionId;
+      let referenceSessionBlocks;
       for (const { sessionId, data } of segmentSources) {
         if (Array.isArray(data.chartData)) {
           data.chartData = data.chartData.map(
@@ -1908,7 +1913,12 @@
           : data.chartData || data.totalSimilarityData || [];
         allSessionBlocks.push(dataToProcess);
         if (spec) {
-          results.push(...findSpecSegments(dataToProcess, spec, sessionId, catalog));
+          if (sessionId === referenceId) referenceSessionBlocks = dataToProcess;
+          const sessionSpan = specSessionSpan(dataToProcess);
+          for (const blocks of findSpecSegments(dataToProcess, spec, sessionId, catalog)) {
+            candidates.push({ segmentId: blocks[0].segmentId, blocks, sessionId, sessionSpan });
+            results.push(blocks);
+          }
           continue;
         }
         const segments = findSegments(dataToProcess, checks, count);
@@ -1921,22 +1931,31 @@
         );
         results.push(...taggedSegments);
       }
-      // Vectors are built after the loop because scaling needs statistics over the
-      // whole dataset (all sessions), not only the filtered candidates.
-      const rankingStats = computeRankingStats(allSessionBlocks, count);
-      for (const segment of results) {
-        const vector = buildVectorFromSegment(segment, checks, rankingStats);
-        vector.id = segment[0]?.id ?? null;
-        vector.segmentId = segment[0]?.segmentId ?? null;
-        patternVectors.push(vector);
+      let finalScore, rankInputs;
+      if (spec) {
+        if (!specRerankRunner.isCurrent(seq)) return;
+        if (!referenceSessionBlocks) {
+          console.warn("Reference session not found in segment results; using whole-session chart blocks.");
+          referenceSessionBlocks = convertChartBlocksToCatalogBlocks(sessionData.wholeData).blocks;
+        }
+        const options = { catalog, stats: computeSpecStats(allSessionBlocks), referenceSessionBlocks, descriptorCache: {} };
+        rankInputs = { candidates, referenceBlocks: reference, options };
+        patternData = results;
+        finalScore = rankSpecCandidates(candidates, reference, spec, options);
+      } else {
+        // Legacy vectors scale over the whole dataset, not just the filtered candidates.
+        const rankingStats = computeRankingStats(allSessionBlocks, count);
+        for (const segment of results) {
+          const vector = buildVectorFromSegment(segment, checks, rankingStats);
+          vector.id = segment[0]?.id ?? null;
+          vector.segmentId = segment[0]?.segmentId ?? null;
+          patternVectors.push(vector);
+        }
+        if (!specRerankRunner.isCurrent(seq)) return;
+        const currentVector = buildVectorForCurrentSegment(currentResults, checks, rankingStats);
+        patternData = results;
+        finalScore = await calculateRankAuto(patternVectors, currentVector, 4, 100, get(weights), false);
       }
-      if (!specRerankRunner.isCurrent(seq)) return;
-      const currentVector = spec
-        ? buildVectorFromSegment(reference, checks, rankingStats)
-        : buildVectorForCurrentSegment(currentResults, checks, rankingStats);
-      patternData = results;
-      const rankWeights = spec ? weightsFromSpec(spec) : get(weights);
-      const finalScore = await calculateRankAuto(patternVectors, currentVector, 4, 100, rankWeights, Boolean(spec));
       if (!specRerankRunner.isCurrent(seq)) return;
       const idToData = Object.fromEntries(
         patternData.map((d) => [d[0].segmentId, d]),
@@ -1944,8 +1963,7 @@
       if (spec) {
         specRankState = {
           reference: sessionData.data,
-          patternVectors,
-          currentVector,
+          ...rankInputs,
           idToData,
           attributeIdsSignature: attributeIdsSignature(spec.attributes),
           prioritiesSignature: prioritySignature(spec.attributes),
@@ -4214,7 +4232,7 @@
       }
       const selection = structuredClone(detail);
       const { blocks } = convertChartBlocksToCatalogBlocks(selection.data);
-      const original = saved.searchSpec.spec;
+      const { spec: original } = dropConstraintOnlyAttributes(saved.searchSpec.spec, catalog);
       validateRefineSpec(original, catalog, blocks.length);
       const llmRequest = buildRefineInput(original, catalog, userInput);
       const llmResponse = await sendChat(REFINE_SYSTEM_PROMPT, llmRequest, loadApiKey(), request.signal);

@@ -1,7 +1,7 @@
 <script>
   import { createEventDispatcher } from "svelte";
   import { confirmRatio } from "../lib/specSearch.js";
-  import { attributeToRankingKey, weightsFromSpec } from "../lib/ranking.js";
+  import { specWeights } from "../lib/ranking.js";
 
   /** @type {any} */
   export let interpretation = null;
@@ -42,16 +42,12 @@
     }, pendingIds.filter((pendingId) => !idSet.has(pendingId)));
   }
 
-  function setGroupPriority(rankingKey, nextPriority) {
-    if (disabled) return;
-    const changed = (draft?.attributes ?? []).some(
-      (entry) => attributeToRankingKey(entry) === rankingKey && entry.priority !== nextPriority,
-    );
-    if (!changed) return;
+  function setGroupPriority(group, nextPriority) {
+    if (disabled || (!group.mixed && group.priority === nextPriority)) return;
     update({
       ...draft,
       attributes: draft.attributes.map((entry) =>
-        attributeToRankingKey(entry) === rankingKey ? { ...entry, priority: nextPriority } : entry,
+        group.ids.includes(entry.id) ? { ...entry, priority: nextPriority } : entry,
       ),
     });
   }
@@ -85,12 +81,6 @@
     progress: "Writing progress",
     semantic_change: "Semantic change",
     time: "Duration",
-  };
-  const RANK_KEY_META = {
-    s: { label: "Source", feature: "source" },
-    p: { label: "Writing progress", feature: "progress" },
-    sem: { label: "Semantic change", feature: "semantic_change" },
-    tr: { label: "Semantic trend", feature: "semantic_change" },
   };
 
   function sourceLabel(value) {
@@ -289,35 +279,24 @@
 
   $: rankingGroups = (() => {
     if (!draft) return [];
-    const weights = weightsFromSpec(draft);
+    const { attributes, weights, isFallback } = specWeights(draft, featureCatalog);
+    if (isFallback) return [];
     const grouped = new Map();
-    for (const attr of draft.attributes ?? []) {
-      const key = attributeToRankingKey(attr);
-      if (!key) continue;
-      if (!grouped.has(key)) grouped.set(key, []);
-      grouped.get(key).push(attr);
-    }
-    const order = ["s", "p", "sem", "tr"];
-    const items = [];
-    for (const key of order) {
-      const attrs = grouped.get(key);
-      if (!attrs || attrs.length === 0) continue;
-      const priorities = new Set(attrs.map((a) => a.priority));
-      const priority = priorities.has("primary") ? "primary" : "secondary";
-      const meta = RANK_KEY_META[key];
-      items.push({
-        key,
-        label: featureLabel(meta.feature, meta.label, key === "tr" ? " trend" : ""),
-        feature: meta.feature,
-        priority,
-        mixed: priorities.size > 1,
-        weightPct: Math.round((weights[key] ?? 0) * 100),
-        count: attrs.length,
-      });
-    }
-    // Primary rows first for faster scanning.
-    items.sort((a, b) => (a.priority === b.priority ? 0 : a.priority === "primary" ? -1 : 1));
-    return items;
+    attributes.forEach((attr, i) => {
+      const feature = attr.feature_id;
+      const suffix = attr.expected?.trend ? " trend" : attr.scope.window ? " (whole pattern)" : "";
+      const key = `${feature}:${suffix}`;
+      const label = featureCatalog.find(({ id }) => id === feature)?.label ?? FEATURE_LABELS[feature];
+      const group = grouped.get(key) ?? { key, feature, label: `${label}${suffix}`, ids: [], priorities: new Set(), weight: 0 };
+      group.ids.push(attr.id);
+      group.priorities.add(attr.priority);
+      group.weight += weights[i];
+      grouped.set(key, group);
+    });
+    return [...grouped.values()].map(({ priorities, weight, ...group }) => ({
+      ...group, priority: priorities.has("primary") ? "primary" : "secondary",
+      mixed: priorities.size > 1, weightPct: Math.round(weight * 100), count: group.ids.length,
+    })).sort((a, b) => Number(b.priority === "primary") - Number(a.priority === "primary"));
   })();
 
   export let exp_result = {
@@ -587,7 +566,7 @@
     <div class="spec-section">
       <div class="section-label">Ranking Weights</div>
       {#if rankingGroups.length === 0}
-        <div class="empty-note">Equal weights (25% each).</div>
+        <div class="empty-note">No ranking rules: results are ranked by writing progress, semantic change, semantic trend and duration, equally.</div>
       {:else}
         {#each rankingGroups as group (group.key)}
           <div class="spec-row rank-row">
@@ -611,7 +590,7 @@
                 disabled={disabled}
                 aria-pressed={group.priority === "primary"}
                 title="Set Primary ranking priority (2× weight)"
-                on:click={() => setGroupPriority(group.key, "primary")}
+                on:click={() => setGroupPriority(group, "primary")}
               >
                 Primary
               </button>
@@ -622,7 +601,7 @@
                 disabled={disabled}
                 aria-pressed={group.priority === "secondary"}
                 title="Set Secondary ranking priority (1× weight)"
-                on:click={() => setGroupPriority(group.key, "secondary")}
+                on:click={() => setGroupPriority(group, "secondary")}
               >
                 Secondary
               </button>

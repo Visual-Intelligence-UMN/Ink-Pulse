@@ -1,5 +1,4 @@
 import { evaluateSpec, validateSpec } from "./patternSpec.js";
-import { weightsFromSpec } from "./ranking.js";
 
 export const USE_SPEC_INTERPRETER = true;
 
@@ -111,17 +110,6 @@ export function findSpecSegments(blocks, spec, sessionId, catalog) {
   return matches;
 }
 
-// Spec search derives feature switches from attributes, not the manual controls.
-export function specRankingChecks(spec) {
-  const weights = weightsFromSpec(spec);
-  return {
-    source: [weights.s > 0],
-    progress: [weights.p > 0],
-    semantic: [weights.sem > 0],
-    trend: [weights.tr > 0],
-  };
-}
-
 export function attributeIdsSignature(attributes = []) {
   return JSON.stringify(attributes.map((attribute) => attribute.id));
 }
@@ -151,8 +139,7 @@ export function createSpecRerankRunner(rankFn) {
       return token === seq;
     },
     async run(draft, state, onCommit, token = ++seq) {
-      const nextWeights = weightsFromSpec(draft);
-      const finalScore = await rankFn(state.patternVectors, state.currentVector, nextWeights);
+      const finalScore = await rankFn(draft, state);
       if (token !== seq) return { committed: false, seq: token };
       await onCommit(finalScore, token);
       return { committed: token === seq, seq: token };

@@ -18,7 +18,7 @@
     convertChartBlocksToCatalogBlocks,
     hashPrompt,
   } from "../lib/interpreterPrompt.js";
-  import { validateSpec, bindAnchors } from "../lib/patternSpec.js";
+  import { validateSpec, bindAnchors, dropConstraintOnlyAttributes } from "../lib/patternSpec.js";
   import { pendingRatioIds, USE_SPEC_INTERPRETER } from "../lib/specSearch.js";
 
   let provider = loadProvider();
@@ -489,7 +489,7 @@
         const raw = await sendMessageToAPI(userInput, request);
         if (catalogToken !== getCatalogToken()) return;
 
-        const parsed = JSON.parse(raw);
+        const { spec: parsed } = dropConstraintOnlyAttributes(JSON.parse(raw), catalog);
         const validation = validateSpec(parsed, {
           catalog,
           referenceLength: catalogBlocks.length,

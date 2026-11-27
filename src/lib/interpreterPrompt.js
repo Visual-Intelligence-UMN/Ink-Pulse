@@ -10,10 +10,10 @@ export const BLOCK_DEFINITION =
   "the whole session.";
 
 export const DEFAULT_FEATURE_CATALOG_CSV = `id,label,level,value_type,unit,normalization,provenance,role,meaning,source,scalar,pairwise,ratio,trend,count,aggregate,session-position
-source,Source,block,source,categorical,categorical,block.source,descriptor,"Contributor of the block: ""user"" (Human) or ""api"" (AI). Supports single-block equality, full-window sequence lock ({sequence: true} = {reference: true}) for turn-taking order, and counting matching blocks.",=,,,,,= < <= > >=,,
+source,Source,block,source,categorical,categorical,block.source,constraint-only,"Contributor of the block: ""user"" (Human) or ""api"" (AI). Supports single-block equality, full-window sequence lock ({sequence: true} = {reference: true}) for turn-taking order, and counting matching blocks. Used for filtering only, not for ranking.",=,,,,,= < <= > >=,,
 progress,Writing Progress,block,number,ratio_0_1,robust_iqr,end_progress - start_progress,descriptor,"Fraction of total session text added during the block on a 0-1 scale (e.g., 0.05 = 5% of final text, not percentage points). For session-position, normalized start progress in [0, 1] across the whole session.",,= < <= > >=,= < <= > >=,= < <= > >=,< >,= < <= > >=,= < <= > >=,= < <= > >=
 semantic_change,Semantic Change,block,number,residual_vector_norm,robust_iqr,residual_vector_norm,descriptor,"Novelty or semantic shift introduced by the block, measured as residual_vector_norm (nonnegative number, typically 0 to ~1).",,= < <= > >=,= < <= > >=,= < <= > >=,< >,= < <= > >=,= < <= > >=,
-time,Duration,block,number,seconds,none,end_time - start_time,constraint-only,"Block duration in seconds (end_time - start_time; 0 is a valid recorded duration for AI insertions, not missing). Constraint-only: never use as a ranking attribute. For session-position, normalized elapsed time in [0, 1] at block start across the whole session.",,= < <= > >=,= < <= > >=,= < <= > >=,< >,= < <= > >=,= < <= > >=,= < <= > >=
+time,Duration,block,number,seconds,session_span,end_time - start_time,descriptor,"Block duration in seconds (end_time - start_time; 0 is a valid recorded duration for AI insertions, not missing). For ranking, a block's duration is divided by the session's writing time (last block end − first block start), giving a value in [0, 1]. For session-position, normalized elapsed time in [0, 1] at block start across the whole session.",,= < <= > >=,= < <= > >=,= < <= > >=,< >,= < <= > >=,= < <= > >=,= < <= > >=
 `;
 const columns = DEFAULT_FEATURE_CATALOG_CSV.split("\n", 1)[0].split(",");
 const operationColumns = columns.slice(9);
@@ -136,9 +136,9 @@ export const PATTERN_SPEC_SCHEMA_GUIDE = {
   attributes: [
     {
       id: "string (unique)",
-      feature_id: "'source' | 'progress' | 'semantic_change' (never 'time')",
+      feature_id: "catalog feature_id with role 'descriptor' and value_type 'number'",
       scope: "BlockRef | {window: true} | {window: true, source: 'user' | 'api'}",
-      expected: "{value: single number or 'user'|'api' (never an array)} | {operator, value} | {trend: 'increasing' | 'decreasing'}",
+      expected: "{value: number} | {operator, value: number} | {trend: 'increasing' | 'decreasing'}",
       priority: "'primary' | 'secondary'",
       provenance: "Provenance",
     },
@@ -169,14 +169,14 @@ export const CONSTRAINT_FORMS_GUIDE = {
     "BlockRef is {offset: integer} (0-based in [0, N-1]) or {anchor_id: string}. Use {offset: i} directly for positional blocks (first=0, last=N-1). Only create span.anchors for blocks identified by an explicit stated predicate (e.g., first AI block); never invent dummy >= 0 predicates, and never create anchors for count, trend, or aggregate constraints (anchors pin fixed offsets).",
     "FeatureRef is BlockRef optionally with feature_id (defaults to constraint feature_id; cross-feature requires matching nonempty catalog unit).",
     "Predicate is {feature_id, operator, value}.",
-    "Attribute expected.value must be a single number or 'user'/'api' (never an array). To represent a per-block reference profile, emit one attribute per block with scope {offset: i} (or {anchor_id}); use scope {window: true} only with {trend: ...} or a single scalar summary.",
+    "Attribute expected.value must be a single number (never an array). To represent a per-block reference profile, emit one attribute per block with scope {offset: i} (or {anchor_id}); use {trend} only with scope {window: true} (optionally with source). Use scope {window: true} for a single scalar summary of the whole pattern.",
     "Attribute priority: use 'primary' for descriptor features central to the analyst's description (including features that also have hard constraints, since constraints filter direction/bounds while attributes rank similarity to the reference); use 'secondary' for standout reference-only cues or ambiguous/uncertain terms in unresolved.",
-    "Include at least one descriptor attribute whenever any descriptor feature ('source', 'progress', 'semantic_change') is relevant to the pattern; do not copy routine unmentioned blocks from the reference.",
+    "Include at least one descriptor attribute whenever any feature with role 'descriptor' is relevant to the pattern; do not copy routine unmentioned blocks from the reference.",
     "trend (< or >) computes an overall within-source least-squares slope (occasional rebounds are allowed).",
     "Only add unresolved entries for genuine ambiguities, unstated thresholds/multipliers, out-of-catalog concepts, or explicit requests for another span length or skipped blocks. Do not mark already-encoded constraints (e.g., whole-span sums/distributions, directional trend slopes/magnitudes or rebounds), soft similarity tolerances, or unstated ranking/comparison criteria as unresolved.",
     "If an ambiguous term could map to multiple features or contradicts the reference, place it in unresolved rather than guessing a hard constraint.",
     "Provenance is one of: 'user-description', 'reference-example', 'system-default', 'analyst-confirmed'.",
-    "Features with role 'constraint-only' (such as 'time') cannot appear in attributes.",
+    "Features with role 'constraint-only' (such as 'source') cannot appear in attributes.",
   ],
   forms: {
     source_block: {
@@ -299,8 +299,8 @@ export function convertChartBlocksToCatalogBlocks(blocks, wholeBlocks = null) {
       source: fields.source,
       start_progress: fields.startProgress / 100,
       end_progress: fields.endProgress / 100,
-      start_time: fields.startTime * 60,
-      end_time: fields.endTime * 60,
+      start_time: fields.startTime == null ? null : fields.startTime * 60,
+      end_time: fields.endTime == null ? null : fields.endTime * 60,
       residual_vector_norm: fields.residual_vector_norm,
     };
   };

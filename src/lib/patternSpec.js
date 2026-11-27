@@ -1,3 +1,5 @@
+import { loadFeatureCatalog } from "./interpreterPrompt.js";
+
 // Fig. 11 typed forms (schema version 1.0). Keys with ? are optional.
 // Source = "user" | "api" (Human | AI); Num = finite number.
 // NumericOp = "=" | "<" | "<=" | ">" | ">="; source uses only "=".
@@ -42,6 +44,22 @@ const source = (value) => value === "user" || value === "api";
 const finite = Number.isFinite;
 const natural = (value) => Number.isSafeInteger(value) && value >= 0;
 const featureEntry = (catalog, id) => Array.isArray(catalog) ? catalog.find((entry) => entry?.id === id) : undefined;
+
+/** @param {any} spec @param {any[]} [catalog] */
+export function dropConstraintOnlyAttributes(spec, catalog = loadFeatureCatalog(undefined).catalog) {
+  const labels = new Map(catalog.filter(({ role }) => role === "constraint-only").map(({ id, label }) => [id, label]));
+  const dropped = Array.isArray(spec?.attributes) ? spec.attributes.filter((attr) => labels.has(attr?.feature_id)) : [];
+  if (!dropped.length) return { spec, dropped };
+  const ids = new Set(dropped.map(({ id }) => id));
+  const notes = [...new Set(dropped.map(({ feature_id }) => `${labels.get(feature_id)} is used only as a filter.`))];
+  return { dropped, spec: { ...spec,
+    attributes: spec.attributes.filter((attr) => !dropped.includes(attr)),
+    explanations: Array.isArray(spec.explanations)
+      ? spec.explanations.filter((entry) => !ids.has(entry?.target_id)) : spec.explanations,
+    assumptions: Array.isArray(spec.assumptions)
+      ? [...spec.assumptions, ...notes.filter((note) => !spec.assumptions.includes(note))] : spec.assumptions,
+  } };
+}
 
 // Check once before binding/evaluation. Errors are annotated with the JSON field path.
 /** @param {any} spec @param {{catalog?: object[], referenceLength?: number}} [options] */

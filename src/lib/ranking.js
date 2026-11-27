@@ -1,3 +1,5 @@
+import { loadFeatureCatalog } from "./interpreterPrompt.js";
+
 // Similarity ranking, shared by routes/+page.svelte and workers/rankWorker.js
 // (and by the offline test script in the rebuttal workspace).
 //
@@ -21,41 +23,100 @@
 
 export const RANKED_FEATURES = ["s", "p", "sem", "tr"];
 
-const PRIORITY_WEIGHTS = { primary: 2, secondary: 1 };
+// Typed specs compare one normalized descriptor per attribute, not legacy vectors.
+const delta = (end, start) => Number.isFinite(end) && Number.isFinite(start) ? end - start : NaN;
+export const specSessionSpan = (blocks) => delta(blocks?.at(-1)?.end_time, blocks?.[0]?.start_time);
+const lookup = (entries, key) => entries instanceof Map ? entries.get(key) : entries?.[key];
 
-export function attributeToRankingKey(attribute) {
-  if (!attribute || typeof attribute !== "object") return null;
-  if (attribute.feature_id === "source") return "s";
-  if (attribute.feature_id === "progress") return "p";
-  if (attribute.feature_id === "semantic_change") {
-    return attribute.expected && typeof attribute.expected === "object" && attribute.expected.trend
-      ? "tr"
-      : "sem";
+export function computeSpecStats(sessions) {
+  const progress = [], semantic = [];
+  for (const blocks of sessions) {
+    for (const b of blocks) {
+      progress.push(delta(b?.end_progress, b?.start_progress));
+      semantic.push(b?.residual_vector_norm);
+    }
   }
-  return null;
+  return { progress: medianIqr(progress), semantic_change: medianIqr(semantic) };
 }
 
-// Map spec attributes to normalized ranking weights (primary = 2, secondary = 1).
-// Unlisted keys and time get explicit 0; duplicate keys keep the higher priority.
-// If no valid ranking attributes exist, fall back to equal normalized weights over
-// the descriptor features so candidates still rank by similarity to the reference.
-export function weightsFromSpec(spec) {
-  const raw = { s: 0, p: 0, sem: 0, tr: 0 };
-  for (const attribute of spec?.attributes ?? []) {
-    const key = attributeToRankingKey(attribute);
-    const weight = PRIORITY_WEIGHTS[attribute?.priority];
-    if (!key || !weight) continue;
-    if (weight > raw[key]) raw[key] = weight;
+/** @param {string} featureId @param {any} block @param {any} [ctx] */
+export function normalizeBlockValue(featureId, block, ctx = {}) {
+  if (featureId === "time") {
+    const duration = delta(block?.end_time, block?.start_time);
+    if (!Number.isFinite(duration)) return null;
+    const span = ctx.sessionSpan ?? specSessionSpan(ctx.sessionBlocks);
+    return Number.isFinite(span) && span > 0 ? clamp01(duration / span) : 0;
   }
-  const total = raw.s + raw.p + raw.sem + raw.tr;
-  if (total === 0) return { s: 0.25, t: 0, p: 0.25, tr: 0.25, sem: 0.25 };
-  return {
-    s: raw.s / total,
-    t: 0,
-    p: raw.p / total,
-    tr: raw.tr / total,
-    sem: raw.sem / total,
-  };
+  const raw = featureId === "progress" ? delta(block?.end_progress, block?.start_progress)
+    : featureId === "semantic_change" ? block?.residual_vector_norm : null;
+  const scaled = Number.isFinite(raw) ? robustScale(raw, ctx.stats?.[featureId]) : null;
+  return Number.isFinite(scaled) ? scaled : null;
+}
+
+/** @param {any} attr @param {any[]} blocks @param {any} [ctx] */
+export function attributeDescriptor(attr, blocks, ctx = {}) {
+  const { scope, feature_id: feature } = attr;
+  const trend = attr.expected?.trend;
+  if (!trend && !scope.window) {
+    const offset = scope.offset ?? lookup(ctx.anchorOffsets, scope.anchor_id);
+    return normalizeBlockValue(feature, blocks[offset], ctx);
+  }
+  const values = [];
+  for (const block of blocks) {
+    if (scope.source && block?.source !== scope.source) continue;
+    const value = normalizeBlockValue(feature, block, ctx);
+    if (Number.isFinite(value)) values.push(value);
+  }
+  if (trend) return values.length < 2 ? null : clamp01(0.5 + slope(values) * (values.length - 1) / 2);
+  return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+}
+
+export function fallbackAttributes(n) {
+  if (!(n > 0)) return [];
+  const make = (id, feature_id, scope, expected) => ({
+    id, feature_id, scope, expected, priority: "secondary", provenance: "system-default",
+  });
+  const perBlock = (feature) => Array.from({ length: n }, (_, offset) =>
+    make(`${feature}_${offset}`, feature, { offset }, { value: 0 }));
+  return [...perBlock("progress"), ...perBlock("semantic_change"),
+    make("semantic_trend", "semantic_change", { window: true }, { trend: "increasing" }), ...perBlock("time")];
+}
+
+export function specWeights(spec, catalog = loadFeatureCatalog(undefined).catalog, referenceLength = spec?.span?.min_blocks ?? 0) {
+  const attributes = (spec?.attributes ?? []).filter(({ feature_id, priority }) =>
+    feature_id !== "source" && (priority === "primary" || priority === "secondary") &&
+    catalog.some(({ id, role, value_type }) => id === feature_id && role === "descriptor" && value_type === "number"));
+  if (attributes.length) {
+    const raw = attributes.map(({ priority }) => priority === "primary" ? 2 : 1);
+    const total = raw.reduce((a, b) => a + b, 0);
+    return { attributes, weights: raw.map((w) => w / total), isFallback: false };
+  }
+  const fallback = fallbackAttributes(referenceLength);
+  return { attributes: fallback, weights: fallback.map(({ expected }) =>
+    "trend" in expected ? 0.25 : 0.25 / referenceLength), isFallback: true };
+}
+
+export function specDistance(candDesc, refDesc, weights) {
+  return weights.reduce((sum, weight, i) => sum + (Number.isFinite(refDesc[i]) ? weight *
+    (Number.isFinite(candDesc[i]) ? Math.abs(candDesc[i] - refDesc[i]) : 1) : 0), 0);
+}
+
+/** @param {any[]} candidates @param {any[]} referenceBlocks @param {any} spec @param {any} [options] */
+export function rankSpecCandidates(candidates, referenceBlocks, spec, options = {}) {
+  const { catalog, stats, referenceSessionSpan, referenceSessionBlocks, sessionSpans, descriptorCache } = options;
+  const { attributes, weights } = specWeights(spec, catalog, referenceBlocks.length);
+  const anchorOffsets = options.anchorOffsets ?? new Map((spec?.span?.anchors ?? []).map(({ id, offset }) => [id, offset]));
+  const describe = (blocks, sessionSpan) =>
+    attributes.map((attr) => attributeDescriptor(attr, blocks, { stats, anchorOffsets, sessionSpan }));
+  // The page owns this cache per search; only priorities change when it is reused.
+  const ref = descriptorCache?.ref ?? describe(referenceBlocks, referenceSessionSpan ?? specSessionSpan(referenceSessionBlocks));
+  if (ref.some((value) => value == null)) console.warn("Missing reference ranking descriptor; its distance term is zero.");
+  const rows = descriptorCache?.rows ?? candidates.map((candidate) => describe(candidate.blocks,
+    candidate.sessionSpan ?? lookup(sessionSpans, candidate.sessionId)));
+  if (descriptorCache) Object.assign(descriptorCache, { ref, rows });
+  // Stable sort preserves the original candidate enumeration on exact ties.
+  return candidates.map(({ segmentId }, i) => [segmentId, specDistance(rows[i], ref, weights)])
+    .sort((a, b) => a[1] - b[1]);
 }
 
 export function hasActiveWeights(weights = {}) {

@@ -1,4 +1,4 @@
-import { bindAnchors, validateSpec } from "./patternSpec.js";
+import { bindAnchors, validateSpec, dropConstraintOnlyAttributes } from "./patternSpec.js";
 
 export const REFINE_SYSTEM_PROMPT = `You revise an existing validated PatternSpec in response to an analyst’s requested change.
 Rules:
@@ -105,7 +105,7 @@ export function resolveRefineResponse(raw, originalSpec, catalog, reference) {
   }
   if (!patch.length) return { unresolved: unresolved.trim() || "No changes could be made." };
 
-  const patched = applyPatch(originalSpec, patch);
+  const { spec: patched } = dropConstraintOnlyAttributes(applyPatch(originalSpec, patch), catalog);
   validateRefineSpec(patched, catalog, reference.length);
   const gapFields = ["left", "right", "min_blocks", "max_blocks", "constrain_intermediate"];
   if (JSON.stringify(patched.span.gaps, gapFields) !== JSON.stringify(originalSpec.span.gaps, gapFields)) {
