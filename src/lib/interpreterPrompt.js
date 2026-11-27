@@ -56,8 +56,8 @@ export function loadFeatureCatalog(csvText, _opts = {}) {
   }
 }
 
-// Fig. 10 system prompt with only the required adaptations for fixed-window execution,
-// reference-bound anchors, ratio defaults, primary/secondary attributes, and explicit source sequence.
+// Fig. 10 system prompt with adaptations for event anchors, ratio defaults,
+// primary/secondary attributes, and source filtering and sequence locks.
 export const SPEC_SYSTEM_PROMPT = `SYSTEM ROLE
 You translate an analyst's observation of a human-AI co-writing episode into a PatternSpecDraft.
 You do not generate SQL, executable code, database column names, or features that are absent from the supplied feature catalog.
@@ -74,10 +74,13 @@ INTERPRETATION RULES
 - Never use a feature whose analytical role is "outcome" as a search attribute or hard constraint.
 - Create a hard constraint only when the relationship is explicitly stated by the analyst or marked as analyst-confirmed in the input.
 - Represent salient properties visible in the reference but not stated by the analyst as soft ranking attributes.
-- Use fixed-length matching (min_blocks=max_blocks=N); bind anchors by reference position. Put other-length or skipped-block requests in unresolved.
+- Preserve variable-length matching unless the analyst explicitly requests an exact number of blocks or events.
 - Represent required events using anchors. Represent permitted intermediate events using gap rules. Do not constrain intermediate blocks unless the analyst's description requires it.
-- Use {offset} for positional blocks; create anchors only for explicit predicates (never >= 0 dummies).
+- Use the supplied default span bounds unless the analyst explicitly states a different count or duration.
+- Represent stated events as anchors with their predicate, not as block numbers; use {offset} only for a block counted from the start of the span. Never create anchors with dummy predicates such as >= 0.
 - Emit a source sequence constraint only for full turn-taking order, not single-contributor filters.
+- A full source sequence (turn-taking order) fixes the length: use min_blocks = max_blocks = the reference length.
+- Source is used only for filtering; do not create attributes on source.
 - Do not invent numeric thresholds. If the analyst uses an ambiguous term such as "substantial," "brief," "many," or "similar," encode only an explicitly supported direction and place the unresolved magnitude under unresolved. For ratio without a stated multiplier, suggest a reference-valid default and alternatives.
 - Record the provenance of every constraint and attribute as one of user-description, reference-example, system-default, or analyst-confirmed.
 - When the description cannot be represented with the available features, report the limitation under unresolved rather than substituting an unrelated feature.
@@ -113,8 +116,8 @@ export const SPEC_PROMPT_HASH = hashPrompt(SPEC_SYSTEM_PROMPT);
 export const PATTERN_SPEC_SCHEMA_GUIDE = {
   schema_version: "1.0",
   span: {
-    min_blocks: "integer === N",
-    max_blocks: "integer === N",
+    min_blocks: "integer ≥ 1 (default: span_bounds)",
+    max_blocks: "integer ≥ 1 (default: span_bounds)",
     anchors: [
       {
         id: "string (unique)",
@@ -163,17 +166,17 @@ export const CONSTRAINT_FORMS_GUIDE = {
   rules: [
     "Top-level JSON keys must be exactly: schema_version, span, attributes, constraints, assumptions, unresolved, explanations.",
     "All IDs across span.anchors, attributes, and constraints must be nonblank and globally unique.",
-    "Every attribute and constraint id must have a matching faithful entry in explanations (accurately reflecting fixed offsets, unexecuted gaps, and time = block duration rather than inter-block pause).",
+    "Every attribute and constraint id must have a matching faithful entry in explanations (accurately reflecting span length, anchors, gaps, and time = block duration rather than inter-block pause).",
     "Source values must be 'user' (Human) or 'api' (AI).",
     "Numeric operators: '=', '<', '<=', '>', '>='. Source operator: '=' only.",
-    "BlockRef is {offset: integer} (0-based in [0, N-1]) or {anchor_id: string}. Use {offset: i} directly for positional blocks (first=0, last=N-1). Only create span.anchors for blocks identified by an explicit stated predicate (e.g., first AI block); never invent dummy >= 0 predicates, and never create anchors for count, trend, or aggregate constraints (anchors pin fixed offsets).",
+    "BlockRef is {offset: integer} or {anchor_id: string}. {offset: integer} counts from the first block of the span (0-based, < N); use an anchor (e.g. last-matching) for the last block or a stated event. Only create span.anchors for blocks identified by an explicit stated predicate (e.g., first AI block); never invent dummy >= 0 predicates, and never create anchors for count, trend, or aggregate constraints.",
     "FeatureRef is BlockRef optionally with feature_id (defaults to constraint feature_id; cross-feature requires matching nonempty catalog unit).",
     "Predicate is {feature_id, operator, value}.",
     "Attribute expected.value must be a single number (never an array). To represent a per-block reference profile, emit one attribute per block with scope {offset: i} (or {anchor_id}); use {trend} only with scope {window: true} (optionally with source). Use scope {window: true} for a single scalar summary of the whole pattern.",
     "Attribute priority: use 'primary' for descriptor features central to the analyst's description (including features that also have hard constraints, since constraints filter direction/bounds while attributes rank similarity to the reference); use 'secondary' for standout reference-only cues or ambiguous/uncertain terms in unresolved.",
     "Include at least one descriptor attribute whenever any feature with role 'descriptor' is relevant to the pattern; do not copy routine unmentioned blocks from the reference.",
     "trend (< or >) computes an overall within-source least-squares slope (occasional rebounds are allowed).",
-    "Only add unresolved entries for genuine ambiguities, unstated thresholds/multipliers, out-of-catalog concepts, or explicit requests for another span length or skipped blocks. Do not mark already-encoded constraints (e.g., whole-span sums/distributions, directional trend slopes/magnitudes or rebounds), soft similarity tolerances, or unstated ranking/comparison criteria as unresolved.",
+    "Only add unresolved entries for genuine ambiguities, unstated thresholds/multipliers, or out-of-catalog concepts. Do not mark already-encoded constraints (e.g., whole-span sums/distributions, directional trend slopes/magnitudes or rebounds), soft similarity tolerances, or unstated ranking/comparison criteria as unresolved.",
     "If an ambiguous term could map to multiple features or contradicts the reference, place it in unresolved rather than guessing a hard constraint.",
     "Provenance is one of: 'user-description', 'reference-example', 'system-default', 'analyst-confirmed'.",
     "Features with role 'constraint-only' (such as 'source') cannot appear in attributes.",
@@ -386,8 +389,8 @@ export function buildInterpreterInput(
       features: catalog,
     },
     span_bounds: {
-      min_blocks: n,
-      max_blocks: n,
+      min_blocks: Math.max(1, n - 1),
+      max_blocks: n + 1,
     },
     output_schema: PATTERN_SPEC_SCHEMA_GUIDE,
     constraint_forms: CONSTRAINT_FORMS_GUIDE,

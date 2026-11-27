@@ -4316,11 +4316,6 @@
         return;
       }
 
-      // G6 relaxes this guard to validated variable bounds.
-      const changedBounds = ["min_blocks", "max_blocks"].filter((key) => revised.spec.span[key] !== original.span[key]);
-      if (changedBounds.length) throw new Error(`Invalid pattern spec: ${changedBounds
-        .map((key) => `span.${key}: must equal the positive reference length`).join("; ")}`);
-
       // The detail panel can be opened without a current session, or from another session.
       let session = $clickSession?.sessionId === sessionId ? $clickSession : $storeSessionData.get(sessionId);
       if (!session) {

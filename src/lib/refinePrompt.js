@@ -12,8 +12,7 @@ Rules:
 - If the request cannot be represented, return an empty patch and place the reason in the supplied unresolved-message field.
 - Do not output SQL, executable code, Markdown, or explanatory prose outside the patch.
 
-Response envelope (overrides patch-only formatting): return exactly { "patch": [RFC 6902 ops], "unresolved": "" }. Use only add, remove, or replace operations. If the patch is empty, write a brief, plain-language explanation in unresolved for the user (avoid internal terms like "span bounds", "gap rules", or "unrepresentable").
-Pattern length is fixed and gaps between blocks are not supported; return an empty patch for requests requiring either.`;
+Response envelope (overrides patch-only formatting): return exactly { "patch": [RFC 6902 ops], "unresolved": "" }. Use only add, remove, or replace operations. If the patch is empty, write a brief, plain-language explanation in unresolved for the user (avoid internal terms like "span bounds", "gap rules", or "unrepresentable").`;
 
 export function buildRefineInput(spec, catalog, userText) {
   return { current_spec: spec, feature_catalog: catalog, requested_change: userText };
@@ -107,10 +106,6 @@ export function resolveRefineResponse(raw, originalSpec, catalog, reference) {
 
   const { spec: patched } = dropConstraintOnlyAttributes(applyPatch(originalSpec, patch), catalog);
   validateRefineSpec(patched, catalog, reference.length);
-  const gapFields = ["left", "right", "min_blocks", "max_blocks", "constrain_intermediate"];
-  if (JSON.stringify(patched.span.gaps, gapFields) !== JSON.stringify(originalSpec.span.gaps, gapFields)) {
-    throw new Error("Gap rules cannot be revised in a fixed-window search.");
-  }
   const bound = bindAnchors(patched, reference);
   if (!bound.ok) throw new Error(`Anchor binding failed: ${bound.errors.join("; ")}`);
   return { spec: bound.spec };
