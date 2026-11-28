@@ -602,7 +602,9 @@ async function withRepair(kind, response, catalog, send, evaluate, preserves) {
     if (next.stage === "done") {
       const syntaxOnly = first.stage === "parse";
       const before = lexicalJSON(response, syntaxOnly), after = lexicalJSON(fixed);
-      if (syntaxOnly ? sameContent(before, after, [], "", kind) : preserves(first, next)) {
+      const prior = syntaxOnly ? evaluate(JSON.stringify(before)) : first;
+      if (prior.stage === "done" ? sameContent(before, after, [], "", kind)
+        : ["envelope", "validate"].includes(prior.stage) && preserves(prior, next)) {
         return { ...next.result, llmResponse: fixed, repaired: true };
       }
     }
@@ -667,7 +669,7 @@ const blockRange = (min, max) => `${min === max ? min : `${min}–${max}`} ${min
 function attributeContent(entry) {
   const { feature_id, scope, expected, priority } = entry;
   const kind = isSourceOrderAttribute(entry) ? "Writer order" : expected.trend ? "Trend" : scope.window ? "Average" : "Value";
-  return { feature_id, scope, kind, priority };
+  return { feature_id, scope, kind, expected, priority };
 }
 
 function previewFormat(spec, catalog) {
@@ -690,7 +692,8 @@ function previewFormat(spec, catalog) {
       const priorityLabel = priority === "primary" ? "Primary" : "Secondary";
       if (kind === "Writer order") return `Writer order close to your selection (${priorityLabel})`;
       const where = scope.window ? `${label(id)} across ${inWindow(scope.source)}` : at(id, scope);
-      return `${where}: ${kind} (${priorityLabel})`;
+      const target = expected.trend ?? (expected.value !== undefined ? `${expected.operator ? `${expected.operator} ` : ""}${value(id, expected.value)}` : "");
+      return `${where}: ${kind}${target ? ` ${target}` : ""} (${priorityLabel})`;
     }
     const limit = value(id, right?.value);
     if (left.sequence) return `Contributor order: ${right.sources?.map(contributor).join(" → ") ?? "same as the reference"}`;

@@ -1,4 +1,4 @@
-import { bindAnchors, evaluateSpec, validateSpec } from "./patternSpec.js";
+import { bindAnchors, DEFAULT_SEGMENTATION, evaluateSpec, validateSpec } from "./patternSpec.js";
 import { hashPrompt, SPEC_PROMPT_HASH } from "./interpreterPrompt.js";
 
 export const USE_SPEC_INTERPRETER = true;
@@ -122,7 +122,7 @@ export function createSpecRerankRunner(rankFn) {
   };
 }
 
-export const DEFAULT_SEGMENTATION_ID = "contiguous-contributor-block-v1";
+export const DEFAULT_SEGMENTATION_ID = DEFAULT_SEGMENTATION;
 
 export function formatDistance(value) {
   if (!Number.isFinite(value)) return "—";

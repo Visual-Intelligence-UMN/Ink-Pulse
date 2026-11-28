@@ -224,21 +224,22 @@
   </div>
 
   <div class="pattern-item">
+    {#if pattern?.searchDetail}
     <div class="pattern-header">
-      <h5 style="margin: 0 0 4px 0;">Session: {pattern.searchDetail.sessionId.slice(0, 4)}</h5>
+      <h5 style="margin: 0 0 4px 0;">Session: {pattern.searchDetail.sessionId?.slice(0, 4) ?? ""}</h5>
     </div>
     <div class="pattern-details">
       <div>
-        Semantic Change: {pattern.searchDetail.dataRange.scRange.min.toFixed(2)}
-        - {pattern.searchDetail.dataRange.scRange.max.toFixed(2)}
+        Semantic Change: {pattern.searchDetail.dataRange?.scRange?.min?.toFixed(2) ?? "—"}
+        - {pattern.searchDetail.dataRange?.scRange?.max?.toFixed(2) ?? "—"}
       </div>
       <div>
-        Progress Range: {pattern.searchDetail.dataRange.progressRange.min.toFixed(
+        Progress Range: {pattern.searchDetail.dataRange?.progressRange?.min?.toFixed(
           2,
-        )}% - {pattern.searchDetail.dataRange.progressRange.max.toFixed(2)}%
+        ) ?? "—"}% - {pattern.searchDetail.dataRange?.progressRange?.max?.toFixed(2) ?? "—"}%
       </div>
       <div>
-        Counts: {pattern.searchDetail.count}
+        Counts: {pattern.searchDetail.count ?? "—"}
       </div>
     </div>
     <div style="display: flex; gap: 10px; align-items: flex-start;">
@@ -360,6 +361,9 @@
         </div>
       </div> -->
     </div>
+    {:else}
+      <div class="pattern-details">Detail unavailable</div>
+    {/if}
     <slot name="refine" />
   </div>
 

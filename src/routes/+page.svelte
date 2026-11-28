@@ -59,17 +59,20 @@
   import sourceColorManager from "../components/sourceColorManager.js";
   import ColorSettingsPanel from "../components/ColorSettingsPanel.svelte";
   import ExplanationList from "../components/explanationList.svelte";
-  import { convertChartBlocksToCatalogBlocks, DEFAULT_FEATURE_CATALOG_CSV, hashPrompt, loadFeatureCatalog } from "$lib/interpreterPrompt.js";
-  import { bindAnchors, buildSegmentTable, dropConstraintOnlyAttributes, estimateSpecSearchCost, mergeOverlappingWindows, requiredTurnOrder, runSpecSql, specCompatibility, specSearchValidationMessage } from "$lib/patternSpec.js";
-  import { loadApiKey, loadProvider, sendChat, BEDROCK_MODEL } from "$lib/chat.js";
   import {
     REFINE_SYSTEM_PROMPT,
     SPEC_PROMPT_HASH,
+    DEFAULT_FEATURE_CATALOG_CSV,
     buildRefineInput,
+    convertChartBlocksToCatalogBlocks,
     describeSpecChanges,
+    hashPrompt,
+    loadFeatureCatalog,
     refineWithRepair,
     validateRefineSpec,
   } from "$lib/interpreterPrompt.js";
+  import { bindAnchors, buildSegmentTable, dropConstraintOnlyAttributes, estimateSpecSearchCost, mergeOverlappingWindows, requiredTurnOrder, runSpecSql, specCompatibility, specSearchValidationMessage } from "$lib/patternSpec.js";
+  import { loadApiKey, loadProvider, sendChat, BEDROCK_MODEL } from "$lib/chat.js";
   import {
     buildSavedArtifact,
     createSpecRerankRunner,
@@ -521,13 +524,20 @@
     if (!specInterpretation?.draft) return null;
     const ref = specInterpretation.reference;
     const sig = attributeIdsSignature(specInterpretation.draft.attributes);
-    if (specWeightState && specWeightState.reference === ref && specWeightState.attributeIdsSig === sig) {
+    const prioSig = prioritySignature(specInterpretation.draft.attributes);
+    if (
+      specWeightState &&
+      specWeightState.reference === ref &&
+      specWeightState.attributeIdsSig === sig &&
+      specWeightState.prioritiesSig === prioSig
+    ) {
       return specWeightState;
     }
     const { attributes, weights } = specWeights(specInterpretation.draft, featureCatalog, 1);
     specWeightState = {
       reference: ref,
       attributeIdsSig: sig,
+      prioritiesSig: prioSig,
       attributes,
       weights,
       locked: weights.map(() => false),
@@ -1359,6 +1369,8 @@
       if (navSeq !== sessionNavSeq) return;
       const data = await waitForSessionData(sessionId);
       if (navSeq !== sessionNavSeq) return;
+      sharedSelection = null;
+      lastSharedSelection = null;
       clickSession.set(data);
     } catch (error) {
       console.error("Failed to fetch session data:", error);
@@ -1396,6 +1408,7 @@
   function deletePattern(sessionId) {
     isSearch = 0; // reset search state; 0: not searching, 1: searching, 2: search done
     specRankState = null;
+    specWeightState = null;
     invalidatePendingRanking();
     const newSelectedPatterns = { ...selectedPatterns };
     delete newSelectedPatterns[sessionId];
@@ -2150,6 +2163,7 @@
     };
 
     if (mode === "query") {
+      specWeightState = null;
       searchSpec = { mode: "query", ...lastInterpretation };
       await segmentQuery(patternVectors, checks, seq);
       return;
@@ -2264,10 +2278,9 @@
         console.log("Use json files for search");
       }
       if (mode === "spec" && token !== catalogToken) return;
-      const sessionBlocks = (data) => Array.isArray(data) ? data : data.chartData || data.totalSimilarityData || [];
       if (isVariableSpecSearch(specRecord)) {
         const lengths = cached ? cached.allSessionBlocks.map((blocks) => blocks.length)
-          : segmentSources.map(({ data }) => sessionBlocks(data).length);
+          : segmentSources.map(({ data }) => blocksOf(data).length);
         const { windows, maxBlockCopies } = estimateSpecSearchCost(lengths, spec.span);
         if (windows > 200_000 || maxBlockCopies > 2_000_000) throw new Error(tooManyWindows);
       }
@@ -2285,7 +2298,7 @@
         }
         delete data.paragraphColor;
         delete data.textElements;
-        const dataToProcess = sessionBlocks(data);
+        const dataToProcess = blocksOf(data);
         allSessionBlocks.push(dataToProcess);
         if (spec) {
           if (sessionId === referenceId) referenceSessionBlocks = dataToProcess;
@@ -2335,9 +2348,11 @@
         const options = { catalog, stats: computeSpecStats(allSessionBlocks), referenceSessionBlocks, descriptorCache: {} };
         const { attributes: specAttrs, weights: defaultWeights } = specWeights(spec, catalog, reference.length);
         const attrSig = attributeIdsSignature(spec.attributes);
+        const prioSig = prioritySignature(spec.attributes);
         const preWeights = specWeightState &&
           specWeightState.reference === sessionData.data &&
           specWeightState.attributeIdsSig === attrSig &&
+          specWeightState.prioritiesSig === prioSig &&
           specWeightState.weights.length === defaultWeights.length
           ? specWeightState
           : null;
@@ -2367,6 +2382,7 @@
           initialFeedbackActive ? { ...options, weights: initialWeights } : options,
         );
       } else {
+        specWeightState = null;
         // Legacy vectors scale over the whole dataset, not just the filtered candidates.
         const rankingStats = computeRankingStats(allSessionBlocks, count);
         for (const segment of results) {
@@ -2385,6 +2401,7 @@
         patternData.map((d) => [d[0].segmentId, d]),
       );
       if (spec) {
+        specWeightState = null;
         specRankState = {
           reference: sessionData.data,
           filterSig: searchedFilterSig,
@@ -2966,6 +2983,7 @@
     semanticTrend = [];
     specInterpretation = null;
     specRankState = null;
+    specWeightState = null;
     invalidatePendingRanking();
     selectedPatterns = {};
     patternData = [];
@@ -5076,33 +5094,26 @@
   }
 
   function generateBarchartSelection(sessionData, barChartXAxis) {
+    const segments = sessionData?.segments;
+    if (!Array.isArray(segments) || !segments.length) return {};
     if (barChartXAxis === "progress") {
+      const mids = segments
+        .filter((s) => Number.isFinite(s?.start_progress) && Number.isFinite(s?.end_progress))
+        .map((s) => ((s.start_progress + s.end_progress) / 2) * 100);
+      if (!mids.length) return {};
+      const clampPct = (v) => Math.min(100, Math.max(0, v));
       return {
-        progressMin:
-          ((sessionData.segments[0].start_progress +
-            sessionData.segments[0].end_progress) /
-            2) *
-          100,
-        progressMax:
-          ((sessionData.segments[sessionData.segments.length - 1]
-            .start_progress +
-            sessionData.segments[sessionData.segments.length - 1]
-              .end_progress) /
-            2) *
-          100,
+        progressMin: clampPct(Math.min(...mids)),
+        progressMax: clampPct(Math.max(...mids)),
       };
     } else if (barChartXAxis === "time") {
+      const mids = segments
+        .filter((s) => Number.isFinite(s?.start_time) && Number.isFinite(s?.end_time))
+        .map((s) => (s.start_time + s.end_time) / 2 / 60);
+      if (!mids.length) return {};
       return {
-        timeMin:
-          (sessionData.segments[0].start_time +
-            sessionData.segments[0].end_time) /
-          2 /
-          60,
-        timeMax:
-          (sessionData.segments[sessionData.segments.length - 1].start_time +
-            sessionData.segments[sessionData.segments.length - 1].end_time) /
-          2 /
-          60,
+        timeMin: Math.max(0, Math.min(...mids)),
+        timeMax: Math.max(0, Math.max(...mids)),
       };
     }
     return {};
@@ -5287,11 +5298,20 @@
     if (detail.pending) lastSearchedFilterSig = null;
     if (detail.pending) {
       specRankState = null;
+      specWeightState = null;
       if (searchSpec?.mode === "spec" || isReranking) {
         invalidatePendingRanking();
         if (isSearch === 1) isSearch = 0;
       }
       return;
+    }
+    if (
+      specWeightState &&
+      specWeightState.reference === detail.reference &&
+      (attributeIdsSignature(detail.draft?.attributes) !== specWeightState.attributeIdsSig ||
+        prioritySignature(detail.draft?.attributes) !== specWeightState.prioritiesSig)
+    ) {
+      specWeightState = null;
     }
     if (
       specRankState &&
