@@ -9,6 +9,8 @@
   export let disabled = false;
   export let featureCatalog;
   export let isEdited = false;
+  /** @type {any} */
+  export let weightState = null;
   const dispatch = createEventDispatcher();
   $: draft = interpretation?.draft;
   $: pendingIds = interpretation?.pendingIds ?? [];
@@ -240,36 +242,70 @@
 
   $: ranking = specWeights(draft, featureCatalog, 1);
   const rankingSuffix = (attr) => attr.expected?.trend ? " trend" : attr.scope.window ? " (whole pattern)" : "";
+  $: canUndoWeights = Boolean(weightState?.canUndo);
   $: rankingGroups = (() => {
-    const { attributes, isFallback } = ranking;
+    const useOverride = Boolean(weightState?.weights?.length && (!ranking.isFallback || weightState.isFeedbackActive));
+    const attributes = useOverride && weightState.attributes?.length === weightState.weights.length
+      ? weightState.attributes
+      : ranking.attributes;
+    const isFallback = ranking.isFallback && !(useOverride && weightState.isFeedbackActive);
     if (isFallback) return [];
+    const activeWeights = useOverride && weightState.weights.length === attributes.length
+      ? weightState.weights
+      : ranking.weights;
+    const activeLocked = weightState?.locked ?? [];
     const grouped = new Map();
-    attributes.forEach((attr) => {
+    attributes.forEach((attr, idx) => {
       const feature = attr.feature_id;
       const suffix = feature === "source" ? "" : rankingSuffix(attr);
       const key = `${feature}:${suffix}`;
       const label = feature === "source" ? "Writer order" : featureLabel(feature);
       const timing = feature === "time" ? " (share of writing time)" : "";
-      const group = grouped.get(key) ?? { key, feature, label: `${label}${timing}${suffix}`, ids: [], priorities: new Set(), units: 0, details: [] };
+      const group = grouped.get(key) ?? {
+        key, feature, label: `${label}${timing}${suffix}`,
+        ids: [], indices: [], priorities: new Set(), units: 0, weight: 0, lockedCount: 0, details: [],
+      };
       group.ids.push(attr.id);
+      group.indices.push(idx);
       group.priorities.add(attr.priority);
       // specWeights normalizes 2:1 priority units; use integers for exact ties.
       group.units += attr.priority === "primary" ? 2 : 1;
+      group.weight += Number(activeWeights[idx]) || 0;
+      if (activeLocked[idx]) group.lockedCount++;
       const where = attr.expected?.trend || attr.scope.window ? "Whole pattern" : formatBlockRef(attr.scope, anchorsById, true);
       const metric = label + (attr.expected?.trend ? " trend" : attr.scope.window ? " average" : "");
       const who = attr.scope.source ? ` (${sourceLabel(attr.scope.source)} blocks only)` : "";
       group.details.push(feature === "source" ? "Writer order close to your selection" : `${where}: ${metric} close to your selection${who}`);
       grouped.set(key, group);
     });
-    const total = [...grouped.values()].reduce((sum, group) => sum + group.units, 0);
-    const rows = [...grouped.values()].map(({ priorities, units, ...group }) => ({
-      ...group, priority: priorities.has("primary") ? "primary" : "secondary",
-      mixed: priorities.size > 1, weightPct: Math.floor(units * 100 / total), remainder: units * 100 % total,
-    })).sort((a, b) => Number(b.priority === "primary") - Number(a.priority === "primary"));
+    const totalWeight = [...grouped.values()].reduce((sum, group) => sum + group.weight, 0);
+    const totalUnits = [...grouped.values()].reduce((sum, group) => sum + group.units, 0);
+    const rows = [...grouped.values()].map(({ priorities, units, lockedCount, ...group }) => {
+      const exactPct = totalWeight > 0 ? (group.weight * 100) / totalWeight : (units * 100) / (totalUnits || 1);
+      const weightPct = Math.floor(exactPct + 1e-9);
+      return {
+        ...group,
+        priority: priorities.has("primary") ? "primary" : "secondary",
+        mixed: priorities.size > 1,
+        locked: group.indices.length > 0 && lockedCount === group.indices.length,
+        weightPct,
+        remainder: exactPct - weightPct,
+      };
+    }).sort((a, b) => Number(b.priority === "primary") - Number(a.priority === "primary"));
     const remaining = 100 - rows.reduce((sum, row) => sum + row.weightPct, 0);
-    for (const row of [...rows].sort((a, b) => b.remainder - a.remainder).slice(0, remaining)) row.weightPct++;
+    for (const row of [...rows].sort((a, b) => b.remainder - a.remainder).slice(0, Math.max(0, remaining))) row.weightPct++;
     return rows;
   })();
+
+  function handleManualWeightInput(group, event) {
+    if (disabled || group.locked) return;
+    const val = Number(event.currentTarget.value);
+    if (!Number.isFinite(val) || val < 0) {
+      event.currentTarget.value = Number(group.weight.toFixed(2));
+      return;
+    }
+    dispatch("weightEdit", { indices: group.indices, value: val });
+  }
 
   export let exp_result = {
     explanations: [],
@@ -552,7 +588,20 @@
     </div>
 
     <div class="spec-section">
-      <div class="section-label">Ranking</div>
+      <div class="section-header">
+        <div class="section-label">Ranking</div>
+        {#if canUndoWeights}
+          <button
+            type="button"
+            class="ghost-mini-btn"
+            {disabled}
+            title="Restore previous ranking weights"
+            on:click={() => dispatch("weightUndo")}
+          >
+            Undo
+          </button>
+        {/if}
+      </div>
       {#if rankingGroups.length === 0}
         {@const names = ranking.attributes.map((attr) => featureLabel(attr.feature_id) + rankingSuffix(attr))}
         <div class="empty-note">{names.length
@@ -569,31 +618,62 @@
             </span>
             <div class="rank-meta">
               <span class="weight-pct">{group.weightPct}%</span>
+              <input
+                type="number"
+                class="weight-input"
+                aria-label={`Weight for ${group.label}`}
+                title="Edit weight (0 to 1)"
+                min="0"
+                max="1"
+                step="0.05"
+                disabled={disabled || group.locked}
+                value={Number(group.weight.toFixed(2))}
+                on:change={(e) => handleManualWeightInput(group, e)}
+              />
+              <label class="weight-lock-label" title={group.locked ? "Unlock weight" : "Lock weight"}>
+                <input
+                  type="checkbox"
+                  class="weight-lock-checkbox"
+                  aria-label={`Lock weight for ${group.label}`}
+                  checked={group.locked}
+                  {disabled}
+                  on:change={(e) => dispatch("weightLock", { indices: group.indices, locked: e.currentTarget.checked })}
+                />
+                <svg class="lock-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                  {#if group.locked}
+                    <path fill="currentColor" d="M4.5 7V5a3.5 3.5 0 1 1 7 0v2h.5A1.5 1.5 0 0 1 13.5 8.5v5A1.5 1.5 0 0 1 12 15H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 7h.5Zm1.5 0h4V5a2 2 0 1 0-4 0v2Z"/>
+                  {:else}
+                    <path fill="currentColor" d="M10.5 5a2 2 0 0 0-4 0v2H12a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 12 15H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 7h1V5a3.5 3.5 0 0 1 6.9-.8l-1.4.35A2 2 0 0 0 10.5 5Z"/>
+                  {/if}
+                </svg>
+              </label>
             </div>
-            <div class="priority-segment" role="group" aria-label={`Priority for ${group.label}`}>
-              <button
-                type="button"
-                class="seg-btn"
-                class:active={!group.mixed && group.priority === "primary"}
-                disabled={disabled}
-                aria-pressed={!group.mixed && group.priority === "primary"}
-                title="Set Primary ranking priority (2× weight)"
-                on:click={() => setGroupPriority(group, "primary")}
-              >
-                Primary
-              </button>
-              <button
-                type="button"
-                class="seg-btn"
-                class:active={!group.mixed && group.priority === "secondary"}
-                disabled={disabled}
-                aria-pressed={!group.mixed && group.priority === "secondary"}
-                title="Set Secondary ranking priority (1× weight)"
-                on:click={() => setGroupPriority(group, "secondary")}
-              >
-                Secondary
-              </button>
-            </div>
+            {#if !ranking.isFallback}
+              <div class="priority-segment" role="group" aria-label={`Priority for ${group.label}`}>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  class:active={!group.mixed && group.priority === "primary"}
+                  disabled={disabled}
+                  aria-pressed={!group.mixed && group.priority === "primary"}
+                  title="Set Primary ranking priority (2× weight)"
+                  on:click={() => setGroupPriority(group, "primary")}
+                >
+                  Primary
+                </button>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  class:active={!group.mixed && group.priority === "secondary"}
+                  disabled={disabled}
+                  aria-pressed={!group.mixed && group.priority === "secondary"}
+                  title="Set Secondary ranking priority (1× weight)"
+                  on:click={() => setGroupPriority(group, "secondary")}
+                >
+                  Secondary
+                </button>
+              </div>
+            {/if}
             <div class="rank-details">{#each group.details as detail}<div class="spec-details">{detail}</div>{/each}</div>
           </div>
         {/each}
@@ -879,6 +959,13 @@
     color: #b91c1c;
   }
 
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
   .rank-row {
     display: grid;
     grid-template-columns: auto 1fr auto;
@@ -890,13 +977,47 @@
     flex: 1;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
   }
 
   .weight-pct {
     font-size: 12px;
     font-weight: 600;
     color: #334155;
+  }
+
+  .weight-input {
+    width: 48px;
+    font-size: 11px;
+    padding: 1px 4px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    color: #334155;
+    background: #ffffff;
+    font-family: inherit;
+  }
+
+  .weight-input:disabled {
+    background: #f1f5f9;
+    color: #94a3b8;
+  }
+
+  .weight-lock-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+    color: #64748b;
+  }
+
+  .weight-lock-checkbox {
+    margin: 0;
+    accent-color: #137a7f;
+    cursor: pointer;
+  }
+
+  .lock-icon {
+    display: block;
   }
 
   .priority-segment {

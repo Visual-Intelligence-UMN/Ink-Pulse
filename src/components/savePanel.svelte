@@ -1,6 +1,7 @@
 <script>
   import { createEventDispatcher } from "svelte";
   import "../components/styles.css";
+  import { formatDistance, summarizeThresholdSelection } from "../lib/specSearch.js";
 
   export let name = "";
   export let color = "#66ccff";
@@ -8,8 +9,17 @@
   export let maxCount = 0;
   export let busy = false;
   export let error = "";
+  export let isSpecSearch = false;
+  export let defaultThreshold = 0;
+  export let specCandidates = [];
   let count = displayedCount;
-  $: validCount = Number.isInteger(count) && count >= 1 && count <= maxCount;
+  let threshold = defaultThreshold;
+  $: thresholdSummary = isSpecSearch
+    ? summarizeThresholdSelection(specCandidates, threshold)
+    : null;
+  $: validCount = isSpecSearch
+    ? Boolean(thresholdSummary?.valid)
+    : Number.isInteger(count) && count >= 1 && count <= maxCount;
 
   const dispatch = createEventDispatcher();
   let nameInput = name;
@@ -17,11 +27,9 @@
 
   function save() {
     if (busy || !validCount) return;
-    dispatch("save", {
-      name: nameInput || "Default",
-      color: colorInput,
-      count,
-    });
+    dispatch("save", isSpecSearch
+      ? { name: nameInput || "Default", color: colorInput, threshold }
+      : { name: nameInput || "Default", color: colorInput, count });
   }
 
   function close() {
@@ -33,13 +41,26 @@
   <div class="save-panel-content">
     <h3 style="text-align: center;">Save Pattern</h3>
     <div style="display: flex; flex-direction: column; gap: 1rem;">
-      <label>
-        Results to save:
-        <input type="number" min="1" max={maxCount} step="1" bind:value={count} disabled={busy} />
-        <small>(max {maxCount})</small>
-      </label>
-      {#if count > displayedCount}
-        <p role="status">Includes results not yet displayed.</p>
+      {#if isSpecSearch}
+        <label>
+          Distance threshold τ:
+          <input type="number" min="0" step="any" bind:value={threshold} disabled={busy} />
+        </label>
+        <p role="status" style="margin: 0; font-size: 0.9rem; color: #444;">
+          {thresholdSummary.resultCount} {thresholdSummary.resultCount === 1 ? "result" : "results"} across {thresholdSummary.sessionCount} {thresholdSummary.sessionCount === 1 ? "session" : "sessions"} (D ≤ {Number.isFinite(threshold) ? formatDistance(threshold) : "—"})
+        </p>
+        {#if thresholdSummary.resultCount > displayedCount}
+          <p role="status">Includes results not yet displayed.</p>
+        {/if}
+      {:else}
+        <label>
+          Results to save:
+          <input type="number" min="1" max={maxCount} step="1" bind:value={count} disabled={busy} />
+          <small>(max {maxCount})</small>
+        </label>
+        {#if count > displayedCount}
+          <p role="status">Includes results not yet displayed.</p>
+        {/if}
       {/if}
       {#if error}<p role="alert">{error}</p>{/if}
       <label>

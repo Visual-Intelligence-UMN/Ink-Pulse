@@ -160,63 +160,63 @@
     renderChart();
   }
 
-  function getCircleOpacity(d) {
-    if (!selectionMode) {
+  function getCircleOpacity(d, sel = sharedSelection) {
+    if (!selectionMode && sel?.selectionSource !== "searchResult") {
       // original logic
       return selectedPoint === d || hoveredPoint === d ? 1 : d.opacity;
     }
 
-    if (!sharedSelection) {
+    if (!sel) {
       // selectionMode active but no brush yet
       return 1;
     }
 
     // general format: check field matching
     if (
-      sharedSelection.xMin !== undefined &&
-      sharedSelection.xMax !== undefined &&
-      sharedSelection.xField
+      sel.xMin !== undefined &&
+      sel.xMax !== undefined &&
+      sel.xField
     ) {
       // X selection
-      if (sharedSelection.xField === xAxisField) {
+      if (sel.xField === xAxisField) {
         const xVal = getXValue(d);
         const inRange =
-          xVal >= sharedSelection.xMin && xVal <= sharedSelection.xMax;
+          xVal >= sel.xMin && xVal <= sel.xMax;
         return inRange ? 1 : 0.01;
       }
     }
 
     if (
-      sharedSelection.yMin !== undefined &&
-      sharedSelection.yMax !== undefined &&
-      sharedSelection.yField
+      sel.yMin !== undefined &&
+      sel.yMax !== undefined &&
+      sel.yField
     ) {
       // Y axis selection
-      if (sharedSelection.yField === yAxisField) {
+      if (sel.yField === yAxisField) {
         const yVal = getYValue(d);
         const inRange =
-          yVal >= sharedSelection.yMin && yVal <= sharedSelection.yMax;
+          yVal >= sel.yMin && yVal <= sel.yMax;
         return inRange ? 1 : 0.01;
       }
     }
 
     // backward compatibility: time-based selection
     if (
-      sharedSelection.selectionSource === "lineChart_x" &&
-      sharedSelection.timeMin !== undefined &&
-      sharedSelection.timeMax !== undefined
+      sel.selectionSource === "lineChart_x" &&
+      sel.timeMin !== undefined &&
+      sel.timeMax !== undefined
     ) {
-      const { timeMin, timeMax } = sharedSelection;
+      const { timeMin, timeMax } = sel;
       const inTimeRange = d.time >= timeMin && d.time <= timeMax;
       return inTimeRange ? 1 : 0.01;
     }
 
     // backward compatibility: progress-based selection
     if (
-      sharedSelection.progressMin !== undefined &&
-      sharedSelection.progressMax !== undefined
+      sel.progressMin !== undefined &&
+      sel.progressMax !== undefined
     ) {
-      const { progressMin, progressMax } = sharedSelection;
+      const { progressMin, progressMax } = sel;
       const inProgressRange =
         d.percentage >= progressMin && d.percentage <= progressMax;
       return inProgressRange ? 1 : 0.01;
@@ -816,7 +816,7 @@
                 ? 5
                 : 2}
             fill={d.color}
-            opacity={getCircleOpacity(d)}
+            opacity={getCircleOpacity(d, sharedSelection)}
             on:click={() => handlePointClick(d)}
             on:mouseover={() => (hoveredPoint = d)}
             on:mouseout={() => (hoveredPoint = null)}

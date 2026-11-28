@@ -121,16 +121,133 @@ export function specWeights(spec, catalog = loadFeatureCatalog(undefined).catalo
     isTrend(attr) ? groupWeight : groupWeight / referenceLength), isFallback: true };
 }
 
+export function specAttributeDistances(candDesc, refDesc) {
+  if (!Array.isArray(refDesc)) return [];
+  return refDesc.map((refVal, i) =>
+    Number.isFinite(refVal) ? (Number.isFinite(candDesc?.[i]) ? Math.abs(candDesc[i] - refVal) : 1) : 0,
+  );
+}
+
 export function specDistance(candDesc, refDesc, weights) {
   return weights.reduce((sum, weight, i) => sum + (Number.isFinite(refDesc[i]) ? weight *
     (Number.isFinite(candDesc[i]) ? Math.abs(candDesc[i] - refDesc[i]) : 1) : 0), 0);
 }
 
-/** @param {any[]} candidates @param {any[]} referenceBlocks @param {any} spec @param {any} [options] */
+const isLockedIndex = (locked, i) => {
+  if (!locked) return false;
+  if (locked instanceof Set) return locked.has(i);
+  return Boolean(locked[i]);
+};
+
+// Paper App. C.3: K = kept results + reference (0 distance), N = rejected results.
+export function updateFeedbackWeights(
+  weights,
+  keptDistances = [],
+  rejectedDistances = [],
+  { eta = 0.25, eps = 1e-6, locked = undefined } = {},
+) {
+  if (!Array.isArray(weights) || weights.length === 0) return [];
+  if (!Array.isArray(rejectedDistances) || rejectedDistances.length === 0) return weights.slice();
+  const m = weights.length;
+  const raw = new Array(m);
+  const out = new Array(m);
+  let lockedSum = 0;
+  const unlocked = [];
+
+  for (let i = 0; i < m; i++) {
+    const w = Math.max(0, Number(weights[i]) || 0);
+    if (isLockedIndex(locked, i)) {
+      out[i] = w;
+      lockedSum += w;
+      continue;
+    }
+    const kVals = [0];
+    for (const d of keptDistances) {
+      if (Number.isFinite(d?.[i])) kVals.push(d[i]);
+    }
+    kVals.sort((a, b) => a - b);
+    const medK = quantileSorted(kVals, 0.5);
+
+    const nVals = [];
+    for (const d of rejectedDistances) {
+      if (Number.isFinite(d?.[i])) nVals.push(d[i]);
+    }
+    nVals.sort((a, b) => a - b);
+    const medN = nVals.length ? quantileSorted(nVals, 0.5) : 0;
+
+    const s = Math.max(0, medN - medK);
+    raw[i] = (1 - eta) * w + eta * (s + eps);
+    unlocked.push(i);
+  }
+
+  if (unlocked.length === 0) return out;
+  const remaining = Math.max(0, 1 - lockedSum);
+  const unlockedSum = unlocked.reduce((sum, i) => sum + raw[i], 0);
+  for (const i of unlocked) {
+    out[i] = unlockedSum > 0 ? raw[i] * (remaining / unlockedSum) : remaining / unlocked.length;
+  }
+  return out;
+}
+
+export function applyGroupManualWeight(weights, groupIndices, newGroupWeight, locked) {
+  if (!Array.isArray(weights) || weights.length === 0) return [];
+  const m = weights.length;
+  const groupSet = new Set(groupIndices);
+  const editableInGroup = [];
+  const otherUnlocked = [];
+  let otherLockedSum = 0;
+
+  for (let i = 0; i < m; i++) {
+    const w = Math.max(0, Number(weights[i]) || 0);
+    if (isLockedIndex(locked, i)) {
+      otherLockedSum += w;
+    } else if (groupSet.has(i)) {
+      editableInGroup.push(i);
+    } else {
+      otherUnlocked.push(i);
+    }
+  }
+  if (editableInGroup.length === 0) return weights.slice();
+
+  const maxAllowed = Math.max(0, 1 - otherLockedSum);
+  const requested = Math.min(maxAllowed, Math.max(0, Number(newGroupWeight) || 0));
+  const targetGroupSum = otherUnlocked.length === 0 ? maxAllowed : requested;
+  const remaining = Math.max(0, maxAllowed - targetGroupSum);
+
+  const out = weights.map((w) => Math.max(0, Number(w) || 0));
+  const groupCurSum = editableInGroup.reduce((sum, i) => sum + out[i], 0);
+  for (const i of editableInGroup) {
+    out[i] = groupCurSum > 0 ? out[i] * (targetGroupSum / groupCurSum) : targetGroupSum / editableInGroup.length;
+  }
+  const otherCurSum = otherUnlocked.reduce((sum, i) => sum + out[i], 0);
+  for (const i of otherUnlocked) {
+    out[i] = otherCurSum > 0 ? out[i] * (remaining / otherCurSum) : remaining / otherUnlocked.length;
+  }
+  return out;
+}
+
+export function pushWeightHistory(history, weights) {
+  return [...(history ?? []), [...weights]];
+}
+
+export function popWeightHistory(history) {
+  if (!Array.isArray(history) || history.length === 0) {
+    return { previous: null, history: [] };
+  }
+  return {
+    previous: [...history[history.length - 1]],
+    history: history.slice(0, -1),
+  };
+}
+
+/** @param {any[]} candidates @param {any[]} referenceBlocks @param {any} spec @param {any} [options] @returns {[any, number][]} */
 export function rankSpecCandidates(candidates, referenceBlocks, spec, options = {}) {
   const { catalog, stats, referenceSessionSpan, referenceSessionBlocks, sessionSpans, descriptorCache } = options;
-  const { attributes, weights } = specWeights(spec, catalog, referenceBlocks.length);
-  if (!weights.length) return candidates.map(({ segmentId }) => [segmentId, 0]);
+  const { attributes, weights: defaultWeights } = specWeights(spec, catalog, referenceBlocks.length);
+  const weights = Array.isArray(options.weights) && options.weights.length === attributes.length
+    ? options.weights
+    : defaultWeights;
+  if (!weights.length) return candidates.map(({ segmentId }) => /** @type {[any, number]} */ ([segmentId, 0]));
   const refAnchors = options.anchorOffsets ?? new Map((spec?.span?.anchors ?? []).map(({ id, offset }) => [id, offset]));
   const referenceSources = referenceBlocks.map((block) => block?.source);
   const describe = (blocks, sessionSpan, anchorOffsets = refAnchors) =>
@@ -143,7 +260,7 @@ export function rankSpecCandidates(candidates, referenceBlocks, spec, options = 
     candidate.anchorOffsets ?? lookup(options.candidateAnchorOffsets, candidate.segmentId)));
   if (descriptorCache) Object.assign(descriptorCache, { ref, rows });
   // Stable sort preserves the original candidate enumeration on exact ties.
-  return candidates.map(({ segmentId }, i) => [segmentId, specDistance(rows[i], ref, weights)])
+  return candidates.map(({ segmentId }, i) => /** @type {[any, number]} */ ([segmentId, specDistance(rows[i], ref, weights)]))
     .sort((a, b) => a[1] - b[1]);
 }
 

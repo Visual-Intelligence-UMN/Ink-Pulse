@@ -1,4 +1,5 @@
 import { bindAnchors, evaluateSpec, validateSpec } from "./patternSpec.js";
+import { hashPrompt, SPEC_PROMPT_HASH } from "./interpreterPrompt.js";
 
 export const USE_SPEC_INTERPRETER = true;
 
@@ -119,4 +120,138 @@ export function createSpecRerankRunner(rankFn) {
       return { committed: token === seq, seq: token };
     },
   };
+}
+
+export const DEFAULT_SEGMENTATION_ID = "contiguous-contributor-block-v1";
+
+export function formatDistance(value) {
+  if (!Number.isFinite(value)) return "—";
+  if (value === 0) return "0";
+  if (Math.abs(value) < 0.0001) return value.toExponential(2);
+  return String(Number(value.toFixed(4)));
+}
+
+export function summarizeThresholdSelection(candidates = [], threshold, removedIds) {
+  const removed = removedIds instanceof Set ? removedIds : new Set(removedIds ?? []);
+  if (!Number.isFinite(threshold) || threshold < 0) {
+    return { valid: false, selected: [], resultCount: 0, sessionIds: [], sessionCount: 0, sessionBestDistances: {} };
+  }
+  const selected = [];
+  const sessionBestDistances = {};
+  for (const item of candidates) {
+    const segmentId = item?.segmentId;
+    if (segmentId && removed.has(segmentId)) continue;
+    const distance = item?.distance;
+    if (!Number.isFinite(distance) || distance > threshold) continue;
+    selected.push(item);
+    const sessionId = item?.sessionId ?? item?.id;
+    if (sessionId) {
+      const prev = sessionBestDistances[sessionId];
+      sessionBestDistances[sessionId] = Number.isFinite(prev) ? Math.min(prev, distance) : distance;
+    }
+  }
+  const sessionIds = Object.keys(sessionBestDistances);
+  return {
+    valid: selected.length > 0,
+    selected,
+    resultCount: selected.length,
+    sessionIds,
+    sessionCount: sessionIds.length,
+    sessionBestDistances,
+  };
+}
+
+export function sessionMembershipByThreshold(candidates = [], threshold, removedIds) {
+  const eligible = candidates.filter((item) => item?.passesHard !== false);
+  return summarizeThresholdSelection(eligible, threshold, removedIds);
+}
+
+export function selectResultsByThreshold(results = [], threshold, getDistance = (item) => item?.distance, removedIds) {
+  if (!Number.isFinite(threshold) || threshold < 0) return [];
+  const removed = removedIds instanceof Set ? removedIds : new Set(removedIds ?? []);
+  return results.filter((item) => {
+    const segmentId = Array.isArray(item) ? item[0]?.segmentId : item?.segmentId;
+    if (segmentId && removed.has(segmentId)) return false;
+    const distance = getDistance(item);
+    return Number.isFinite(distance) && distance <= threshold;
+  });
+}
+
+export function countResultsToLoadForThreshold(allResults = [], threshold, getDistance = (item) => item?.distance, removedIds) {
+  if (!Number.isFinite(threshold) || threshold < 0) return 0;
+  const removed = removedIds instanceof Set ? removedIds : new Set(removedIds ?? []);
+  let lastMatchIndex = -1;
+  for (let i = 0; i < allResults.length; i++) {
+    const item = allResults[i];
+    const segmentId = Array.isArray(item) ? item[0]?.segmentId : item?.segmentId;
+    if (segmentId && removed.has(segmentId)) continue;
+    const distance = getDistance(item);
+    if (Number.isFinite(distance) && distance <= threshold) lastMatchIndex = i;
+  }
+  return lastMatchIndex + 1;
+}
+
+export function buildOverlapPolicy(spec) {
+  const isVariable = Boolean(spec?.span && spec.span.min_blocks !== spec.span.max_blocks);
+  return {
+    rule: isVariable ? "same-session-half-min-length" : "none-fixed-length",
+    maxOverlapFraction: isVariable ? 0.5 : 1,
+    keep: "lower-distance",
+    description: isVariable
+      ? "Consolidate same-session windows overlapping by more than half of the shorter window, keeping the lower-distance candidate."
+      : "No overlap consolidation for fixed-length spans.",
+  };
+}
+
+export function buildFeatureVersions(catalog = []) {
+  return {
+    ids: catalog.map((feature) => feature.id),
+    hash: hashPrompt(JSON.stringify(catalog)),
+  };
+}
+
+export function buildNormalizationConfig(catalog = []) {
+  return Object.fromEntries(
+    catalog.map((feature) => [feature.id, feature.normalization ?? null]),
+  );
+}
+
+export function buildSavedArtifact({
+  spec = null,
+  catalog = [],
+  segmentation = DEFAULT_SEGMENTATION_ID,
+  excludedExamples = [],
+  model = null,
+  promptHash = SPEC_PROMPT_HASH,
+  weights = null,
+} = {}) {
+  return {
+    overlapPolicy: buildOverlapPolicy(spec),
+    segmentation,
+    featureVersions: buildFeatureVersions(catalog),
+    normalization: buildNormalizationConfig(catalog),
+    excludedExamples: Array.isArray(excludedExamples) ? [...excludedExamples] : [],
+    model: model ?? null,
+    promptHash: promptHash ?? SPEC_PROMPT_HASH,
+    promptVersion: spec?.schema_version ?? "1.0",
+    weights: Array.isArray(weights) ? [...weights] : null,
+  };
+}
+
+export function normalizeSavedPattern(record) {
+  if (!record || typeof record !== "object") return record;
+  const threshold = Number.isFinite(record.threshold) ? record.threshold : null;
+  const rawArtifact = record.artifact && typeof record.artifact === "object" ? record.artifact : {};
+  const artifact = {
+    overlapPolicy: rawArtifact.overlapPolicy ?? null,
+    segmentation: rawArtifact.segmentation ?? null,
+    featureVersions: rawArtifact.featureVersions ?? null,
+    normalization: rawArtifact.normalization ?? null,
+    excludedExamples: Array.isArray(rawArtifact.excludedExamples) ? rawArtifact.excludedExamples : [],
+    model: rawArtifact.model ?? null,
+    promptHash: rawArtifact.promptHash ?? record.searchSpec?.systemPromptHash ?? null,
+    promptVersion: rawArtifact.promptVersion ?? record.searchSpec?.spec?.schema_version ?? null,
+    weights: Array.isArray(rawArtifact.weights) ? rawArtifact.weights : null,
+  };
+  return { ...record, threshold, artifact };
 }

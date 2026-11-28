@@ -1017,3 +1017,151 @@ export function mergeOverlappingWindows(rankedWindows, { removedIds, spec } = {}
     return true;
   });
 }
+
+export const DEFAULT_SEGMENTATION = "contiguous-contributor-block-v1";
+
+/** @param {any} spec @param {any[]} catalog @param {{segmentation?: string | {saved?: string, current?: string}, currentSegmentation?: string}} [options] */
+export function specCompatibility(spec, catalog, { segmentation, currentSegmentation } = {}) {
+  if (!record(spec)) return { ok: false, problems: [{ feature_id: "spec", reason: "Specification is missing or invalid." }] };
+  if (!Array.isArray(catalog)) return { ok: false, problems: [{ feature_id: "catalog", reason: "Target feature catalog is unavailable." }] };
+
+  const problems = [];
+  const seen = new Set();
+  const addProblem = (feature_id, reason) => {
+    const key = `${feature_id}::${reason}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    problems.push({ feature_id, reason });
+  };
+
+  const segObj = typeof segmentation === "object" && segmentation !== null && !Array.isArray(segmentation) ? segmentation : null;
+  const savedSeg = segObj ? segObj.saved : typeof segmentation === "string" ? segmentation : undefined;
+  const targetSeg = (segObj ? segObj.current : undefined) ?? currentSegmentation ?? DEFAULT_SEGMENTATION;
+  if (text(savedSeg) && text(targetSeg) && savedSeg !== targetSeg) {
+    addProblem("segmentation", `Segmentation scheme "${savedSeg}" differs from current dataset "${targetSeg}".`);
+  }
+
+  function checkFeature(id, { type = undefined, operator = undefined, valueType = undefined, forAttribute = false, sourceOrder = false } = {}) {
+    if (!text(id)) {
+      addProblem(String(id ?? ""), "Missing feature identifier.");
+      return null;
+    }
+    const entry = featureEntry(catalog, id);
+    if (!entry) {
+      addProblem(id, "Feature is missing from the target catalog.");
+      return null;
+    }
+    if (entry.role === "outcome") {
+      addProblem(id, "Outcome features cannot be used in a search.");
+      return entry;
+    }
+    if (entry.level !== "block") {
+      addProblem(id, "Feature must be block-level.");
+      return entry;
+    }
+    if (forAttribute && !sourceOrder && entry.role === "constraint-only") {
+      addProblem(id, "Feature role is constraint-only and cannot be used for ranking.");
+    } else if (forAttribute && !sourceOrder && entry.role !== "descriptor") {
+      addProblem(id, `Feature role "${entry.role}" cannot be used for ranking.`);
+    }
+    if (entry.value_type !== "number" && entry.value_type !== "source") {
+      addProblem(id, `Unsupported feature value type "${entry.value_type}".`);
+    } else if (valueType && entry.value_type !== valueType) {
+      addProblem(id, `Expected value type "${valueType}", but target catalog has "${entry.value_type}".`);
+    }
+    if (type) {
+      const supported = entry.operations?.[type];
+      if (!Array.isArray(supported) || (operator !== undefined && !supported.includes(operator))) {
+        addProblem(id, `Operator "${operator}" is not supported for ${type} on this feature.`);
+      }
+    }
+    return entry;
+  }
+
+  function checkPredicate(pred) {
+    if (!record(pred)) return;
+    const expectedType = source(pred.value) ? "source" : finite(pred.value) ? "number" : undefined;
+    const entry = featureEntry(catalog, pred.feature_id);
+    const opType = (entry?.value_type ?? expectedType) === "source" ? "source" : "scalar";
+    checkFeature(pred.feature_id, { type: opType, operator: pred.operator, valueType: expectedType });
+  }
+
+  for (const anchor of spec.span?.anchors ?? []) {
+    checkPredicate(anchor?.predicate);
+  }
+
+  for (const attr of spec.attributes ?? []) {
+    const sourceOrder = isSourceOrderAttribute(attr);
+    if (attr?.feature_id === "source" && !sourceOrder) {
+      checkFeature("source", { forAttribute: true, sourceOrder: false });
+      addProblem("source", "Source can only rank as whole-window turn-taking order.");
+      continue;
+    }
+    const entry = checkFeature(attr?.feature_id, {
+      forAttribute: true,
+      sourceOrder,
+      valueType: sourceOrder ? "source" : undefined,
+    });
+    if (record(attr?.scope) && owns(attr.scope, "source")) {
+      checkFeature("source", { type: "source", operator: "=", valueType: "source" });
+    }
+    if (sourceOrder) continue;
+    const expected = attr?.expected;
+    if (record(expected) && owns(expected, "trend")) {
+      checkFeature(attr.feature_id, {
+        type: "trend",
+        operator: expected.trend === "increasing" ? ">" : "<",
+        valueType: "number",
+      });
+    } else if (record(expected) && owns(expected, "operator")) {
+      const expectedType = source(expected.value) ? "source" : finite(expected.value) ? "number" : undefined;
+      const opType = (entry?.value_type ?? expectedType) === "source" ? "source" : "scalar";
+      checkFeature(attr.feature_id, { type: opType, operator: expected.operator, valueType: expectedType });
+    } else if (record(expected) && owns(expected, "value")) {
+      const expectedType = source(expected.value) ? "source" : finite(expected.value) ? "number" : undefined;
+      if (expectedType) checkFeature(attr.feature_id, { valueType: expectedType });
+    }
+  }
+
+  for (const constraint of spec.constraints ?? []) {
+    const { type, feature_id: id, left, operator, right } = constraint ?? {};
+    const expectedType = type === "source" ? "source" : type === "count" ? undefined : "number";
+    const entry = checkFeature(id, { type, operator, valueType: expectedType });
+    if (type === "pairwise" && record(right) && owns(right, "feature_id")) {
+      const rhs = checkFeature(right.feature_id, { type, operator, valueType: "number" });
+      if (entry && rhs && entry.id !== rhs.id && (!text(entry.unit) || entry.unit !== rhs.unit)) {
+        addProblem(rhs.id, `Unit "${rhs.unit ?? ""}" does not match "${entry.id}" unit "${entry.unit ?? ""}".`);
+      }
+    } else if (type === "ratio" && record(left?.denominator) && owns(left.denominator, "feature_id")) {
+      const rhs = checkFeature(left.denominator.feature_id, { type, operator, valueType: "number" });
+      if (entry && rhs && entry.id !== rhs.id && (!text(entry.unit) || entry.unit !== rhs.unit)) {
+        addProblem(rhs.id, `Unit "${rhs.unit ?? ""}" does not match "${entry.id}" unit "${entry.unit ?? ""}".`);
+      }
+    } else if (type === "trend" && record(left) && owns(left, "source")) {
+      checkFeature("source", { type: "source", operator: "=", valueType: "source" });
+    } else if (type === "count" && record(left?.predicate)) {
+      if (left.predicate.feature_id !== id) {
+        addProblem(left.predicate.feature_id ?? id, "Count predicate feature must match constraint feature.");
+      }
+      checkPredicate(left.predicate);
+    } else if (type === "aggregate") {
+      if (record(left) && owns(left, "source")) {
+        checkFeature("source", { type: "source", operator: "=", valueType: "source" });
+      }
+      if (record(right) && owns(right, "aggregate")) {
+        if (owns(right, "source")) checkFeature("source", { type: "source", operator: "=", valueType: "source" });
+        if (owns(right, "feature_id")) {
+          const rhs = checkFeature(right.feature_id, { type, operator, valueType: "number" });
+          if (entry && rhs && entry.id !== rhs.id && (!text(entry.unit) || entry.unit !== rhs.unit)) {
+            addProblem(rhs.id, `Unit "${rhs.unit ?? ""}" does not match "${entry.id}" unit "${entry.unit ?? ""}".`);
+          }
+        }
+      }
+    } else if (type === "session-position" && !axes.includes(id)) {
+      addProblem(id, "Session-position requires time or progress.");
+    }
+  }
+
+  return { ok: problems.length === 0, problems };
+}
+

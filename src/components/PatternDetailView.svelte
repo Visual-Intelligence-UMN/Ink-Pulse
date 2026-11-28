@@ -8,6 +8,7 @@
   // import OverallSemScoreChart from './overallSemScoreChart.svelte';
   import FeatureChart from "./featureChart.svelte";
   import PatternChartPreview from "./patternChartPreview.svelte";
+  import { formatDistance } from "../lib/specSearch.js";
 
   export let pattern;
   export let sessions;
@@ -124,6 +125,7 @@
   }
 
   $: patternSessions = pattern?.pattern || [];
+  $: hasSessionDistances = patternSessions.some((s) => Number.isFinite(s?.bestDistance));
   let activityPage = 1;
   let activityPatternKey = "";
   $: if (activityPatternKey !== `${pattern?.dataset}::${pattern?.id}`) {
@@ -187,6 +189,9 @@
     </div>
     <div class="pattern-stats">
       <span> {patternSessions.length} sessions</span>
+      {#if Number.isFinite(pattern?.threshold)}
+        <span>τ = {formatDistance(pattern.threshold)}</span>
+      {/if}
       <span
         >📅 Created: {pattern?.metadata?.createdAt
           ? new Date(pattern.metadata.createdAt).toLocaleDateString()
@@ -432,6 +437,9 @@
       <thead>
         <tr>
           <th style="width: 100%">Activity</th>
+          {#if hasSessionDistances}
+            <th style="white-space: nowrap;">Best Distance</th>
+          {/if}
         </tr>
         <tr> </tr>
       </thead>
@@ -449,12 +457,19 @@
                 highlightPatterns={sessionData.pattern_indices || null}
               />
             </td>
+            {#if hasSessionDistances}
+              <td class="distance-cell">
+                {#if Number.isFinite(sessionData?.bestDistance)}
+                  d = {formatDistance(sessionData.bestDistance)}
+                {/if}
+              </td>
+            {/if}
           </tr>
         {/each}
 
         {#if patternSessions.length === 0}
           <tr>
-            <td colspan="1" class="empty-state">
+            <td colspan={hasSessionDistances ? 2 : 1} class="empty-state">
               No sessions found in this pattern
             </td>
           </tr>
@@ -593,6 +608,14 @@
 
   .activity-cell {
     vertical-align: top;
+  }
+
+  .distance-cell {
+    vertical-align: middle;
+    white-space: nowrap;
+    padding: 0 16px;
+    font-size: 13px;
+    color: #5f6368;
   }
 
   .empty-state {

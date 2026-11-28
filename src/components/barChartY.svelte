@@ -167,6 +167,27 @@
       bars.attr("opacity", (d) => (selectedIds.has(d.id) ? 0.9 : 0.1));
     }
 
+    if (
+      sharedSelection.selectionSource === "searchResult" &&
+      Array.isArray(sharedSelection.segmentTimes) &&
+      xAxisField !== "progress" &&
+      xAxisField !== "time"
+    ) {
+      const filteredData = processedData.filter((d) =>
+        sharedSelection.segmentTimes.some(
+          ([st, et]) =>
+            Math.abs(d.startTime * 60 - st) < 1e-6 &&
+            Math.abs(d.endTime * 60 - et) < 1e-6,
+        ),
+      );
+      if (!filteredData.length) {
+        bars.attr("opacity", barOpacity).attr("stroke-width", 0.1);
+        return;
+      }
+      highlightBars(filteredData);
+      return;
+    }
+
     // genral: xMin/xMax/xField first
     let selectionMin, selectionMax;
 
