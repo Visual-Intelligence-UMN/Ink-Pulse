@@ -12,7 +12,7 @@
   $: draft = interpretation?.draft;
   $: pendingIds = interpretation?.pendingIds ?? [];
   $: explanations = new Map((draft?.explanations ?? []).map(({ target_id, text }) => [target_id, text]));
-  $: anchorsById = new Map((draft?.span?.anchors ?? []).map((anchor) => [anchor.id, anchor]));
+  $: anchorsById = new Map((draft?.span?.anchors ?? []).map((anchor, i) => [anchor.id, i + 1]));
 
   let customRatioId = null;
   let customRatioValue = undefined;
@@ -101,26 +101,25 @@
     return featureId === "time" ? `${value}s` : String(value);
   }
 
-  function formatEvent(event, eventMap, label, previousId = null) {
+  function formatEvent(event, eventMap, label) {
     const ordinal = event.selector === "last-matching" ? "Last" : "First";
     const pred = event.predicate;
     const match = formatPredicate(pred, label);
     const previous = eventMap.get(event.after);
-    const after = !previous ? "" : event.after === previousId
-      ? " after it" : ` after the ${formatEvent(previous, eventMap, label)}`;
-    return `${ordinal} ${pred.feature_id === "source" && pred.operator === "=" ? match : `block with ${match}`}${after}`;
+    const after = previous ? ` after event ${previous}` : "";
+    return `Event ${eventMap.get(event.id)}: ${ordinal} ${pred.feature_id === "source" && pred.operator === "=" ? match : `block with ${match}`}${after}`;
   }
 
-  function formatBlockRef(ref, anchorMap, label) {
+  function formatBlockRef(ref, anchorMap, lineStart = false) {
     if (Number.isInteger(ref?.offset)) return `Block ${ref.offset + 1}`;
     const event = anchorMap.get(ref?.anchor_id);
-    return event ? formatEvent(event, anchorMap, label) : "block";
+    return event ? `${lineStart ? "Event" : "event"} ${event}` : "block";
   }
 
   $: featureLabel = (id) => featureCatalog?.find((entry) => entry.id === id)?.label?.trim() || FEATURE_LABELS[id] || "Feature";
 
   function formatFeatureRef(ref, defaultFeature, anchorMap, label) {
-    const blockText = formatBlockRef(ref, anchorMap, label);
+    const blockText = formatBlockRef(ref, anchorMap);
     const featureId = ref?.feature_id ?? defaultFeature;
     if (featureId !== defaultFeature) {
       return `${label(featureId)} at ${blockText}`;
@@ -147,12 +146,12 @@
             : "matches reference";
           return `Author order: ${seq}`;
         }
-        return `${formatBlockRef(clause.left, anchorMap, label)} ${clause.operator === "=" ? "is" : op} ${sourceLabel(clause.right?.value)}`;
+        return `${formatBlockRef(clause.left, anchorMap, true)} ${clause.operator === "=" ? "is" : op} ${sourceLabel(clause.right?.value)}`;
       }
       case "scalar":
-        return `${feat} at ${formatBlockRef(clause.left, anchorMap, label)} ${op} ${formatValue(clause.feature_id, clause.right?.value)}`;
+        return `${feat} at ${formatBlockRef(clause.left, anchorMap)} ${op} ${formatValue(clause.feature_id, clause.right?.value)}`;
       case "pairwise": {
-        const leftText = formatBlockRef(clause.left, anchorMap, label);
+        const leftText = formatBlockRef(clause.left, anchorMap);
         const rightText = formatFeatureRef(clause.right, clause.feature_id, anchorMap, label);
         return `${feat}: ${leftText} ${op} ${rightText}`;
       }
@@ -180,7 +179,7 @@
       case "session-position": {
         const when = { "=": "at", "<": "before", "<=": "at or before", ">": "after", ">=": "at or after" }[clause.operator];
         const axis = clause.feature_id === "time" ? "session time" : "session's writing progress";
-        return `${formatBlockRef(clause.left, anchorMap, label)} starts ${when} ${percent.format(clause.right.value)} of the ${axis}`;
+        return `${formatBlockRef(clause.left, anchorMap, true)} starts ${when} ${percent.format(clause.right.value)} of the ${axis}`;
       }
       default:
         return feat;
@@ -250,7 +249,7 @@
       group.priorities.add(attr.priority);
       // specWeights normalizes 2:1 priority units; use integers for exact ties.
       group.units += attr.priority === "primary" ? 2 : 1;
-      const where = attr.expected?.trend || attr.scope.window ? "Whole pattern" : formatBlockRef(attr.scope, anchorsById, featureLabel);
+      const where = attr.expected?.trend || attr.scope.window ? "Whole pattern" : formatBlockRef(attr.scope, anchorsById, true);
       const metric = label + (attr.expected?.trend ? " trend" : attr.scope.window ? " average" : "");
       const who = attr.scope.source ? ` (${sourceLabel(attr.scope.source)} blocks only)` : "";
       group.details.push(`${where}: ${metric} close to your selection${who}`);
@@ -440,9 +439,9 @@
     {#if draft.span.anchors.length}
       <div class="spec-section">
         <div class="section-label">Events</div>
-        {#each draft.span.anchors as event, i (event.id)}
+        {#each draft.span.anchors as event (event.id)}
           <div class="spec-row"><div class="spec-body">
-            {formatEvent(event, anchorsById, featureLabel, draft.span.anchors[i - 1]?.id)}
+            {formatEvent(event, anchorsById, featureLabel)}
             <div class="spec-details">Found in each result, in this order.</div>
           </div></div>
         {/each}
@@ -453,7 +452,7 @@
         <div class="section-label">Between events</div>
         {#each draft.span.gaps as gap}
           <div class="spec-row"><div class="spec-body">
-            {blockCount(gap.min_blocks, gap.max_blocks)} between the {formatEvent(anchorsById.get(gap.left), anchorsById, featureLabel)} and the {formatEvent(anchorsById.get(gap.right), anchorsById, featureLabel)}
+            {blockCount(gap.min_blocks, gap.max_blocks)} between {formatBlockRef({ anchor_id: gap.left }, anchorsById)} and {formatBlockRef({ anchor_id: gap.right }, anchorsById)}
             {#if !gap.constrain_intermediate}<div class="spec-details">Blocks in between, other than the events, are not counted by the whole-pattern filters (counts, totals, trends).</div>{/if}
           </div></div>
         {/each}
@@ -479,7 +478,7 @@
                 {@const pending = pendingIds.includes(clause.id)}
                 {@const options = [...new Set([clause.right?.value, ...(clause.right?.alternatives ?? [])].filter(Number.isFinite))]}
                 <span class="ratio-line">
-                  <span>{formatBlockRef(clause.left?.numerator, anchorsById, featureLabel)}
+                  <span>{formatBlockRef(clause.left?.numerator, anchorsById, true)}
                   {pending && clause.operator === "=" ? "compared with" : formatOp(clause.operator)}
                   {pending ? formatFeatureRef(clause.left?.denominator, clause.feature_id, anchorsById, featureLabel) : ""}</span>
                   {#if customRatioId === clause.id}
