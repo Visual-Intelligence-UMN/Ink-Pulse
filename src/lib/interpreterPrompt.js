@@ -1,4 +1,5 @@
 import Papa from "papaparse";
+import { bindAnchors, validateSpec, dropConstraintOnlyAttributes } from "./patternSpec.js";
 
 export const BLOCK_DEFINITION =
   'A block is one contiguous writing segment by a single contributor ("user" = Human, "api" = AI) ' +
@@ -169,7 +170,7 @@ export const CONSTRAINT_FORMS_GUIDE = {
     "Every attribute and constraint id must have a matching faithful entry in explanations (accurately reflecting span length, anchors, gaps, and time = block duration rather than inter-block pause).",
     "Source values must be 'user' (Human) or 'api' (AI).",
     "Numeric operators: '=', '<', '<=', '>', '>='. Source operator: '=' only.",
-    "BlockRef is {offset: integer} or {anchor_id: string}. {offset: integer} counts from the first block of the span (0-based, < N); use an anchor (e.g. last-matching) for the last block or a stated event. Only create span.anchors for blocks identified by an explicit stated predicate (e.g., first AI block); never invent dummy >= 0 predicates, and never create anchors for count, trend, or aggregate constraints.",
+    "BlockRef is {offset: integer} or {anchor_id: string}. {offset: integer} counts from the first block of the span (0-based, < N). An anchor always needs the predicate the user stated (e.g., last-matching with that predicate). For the last block with no stated property, use an offset only when the span length is fixed; otherwise put it in unresolved. Never invent dummy >= 0 predicates, and never create anchors for count, trend, or aggregate constraints.",
     "FeatureRef is BlockRef optionally with feature_id (defaults to constraint feature_id; cross-feature requires matching nonempty catalog unit).",
     "Predicate is {feature_id, operator, value}.",
     "Attribute expected.value must be a single number (never an array). To represent a per-block reference profile, emit one attribute per block with scope {offset: i} (or {anchor_id}); use {trend} only with scope {window: true} (optionally with source). Use scope {window: true} for a single scalar summary of the whole pattern.",
@@ -395,4 +396,329 @@ export function buildInterpreterInput(
     output_schema: PATTERN_SPEC_SCHEMA_GUIDE,
     constraint_forms: CONSTRAINT_FORMS_GUIDE,
   };
+}
+
+export const REFINE_SYSTEM_PROMPT = `You revise an existing validated PatternSpec in response to an analyst’s requested change.
+Rules:
+- Return an RFC 6902 JSON Patch only.
+- Modify only fields required by the analyst’s request.
+- Use only features and operations in the supplied feature catalog.
+- Do not convert a soft attribute into a hard constraint unless the analyst explicitly requests that change.
+- Do not invent numeric thresholds.
+- Mark newly introduced fields with provenance “analyst-confirmed.”
+- Do not modify the reference episode, segmentation configuration, or outcome-feature restrictions.
+- If the request cannot be represented, return an empty patch and place the reason in the supplied unresolved-message field.
+- Do not output SQL, executable code, Markdown, or explanatory prose outside the patch.
+
+Response envelope (overrides patch-only formatting): return exactly { "patch": [RFC 6902 ops], "unresolved": "" }. Use only add, remove, or replace operations. If the patch is empty, write a brief, plain-language explanation in unresolved for the user (avoid internal terms like "span bounds", "gap rules", or "unrepresentable").`;
+
+export function buildRefineInput(spec, catalog, userText) {
+  return { current_spec: spec, feature_catalog: catalog, requested_change: userText };
+}
+
+const owns = (object, key) => Object.hasOwn(object, key);
+
+function pointerParts(path) {
+  if (path === "") return [];
+  if (typeof path !== "string" || !path.startsWith("/") || /~(?:[^01]|$)/.test(path)) {
+    throw new Error("invalid JSON Pointer");
+  }
+  return path.slice(1).split("/").map((part) => part.replace(/~1/g, "/").replace(/~0/g, "~"));
+}
+
+function arrayIndex(key, length, allowAppend = false) {
+  if (allowAppend && key === "-") return length;
+  if (!/^(0|[1-9][0-9]*)$/.test(key)) throw new Error(`invalid array index ${JSON.stringify(key)}`);
+  const index = Number(key);
+  if (!Number.isSafeInteger(index) || index > length || (!allowAppend && index === length)) {
+    throw new Error(`array index ${key} is out of bounds`);
+  }
+  return index;
+}
+
+function existing(container, key) {
+  if (container === null || typeof container !== "object") {
+    throw new Error("path traverses a non-container");
+  }
+  const member = Array.isArray(container) ? arrayIndex(key, container.length) : key;
+  if (!owns(container, member)) throw new Error(`path member ${JSON.stringify(key)} does not exist`);
+  return member;
+}
+
+// JSON-only documents. Root removal returns undefined (no document); only
+// a subsequent root add can create a document again. The caller validates the result.
+export function applyPatch(spec, ops) {
+  if (!Array.isArray(ops)) throw new Error("patch must be an array");
+  let document = structuredClone(spec);
+  for (const [index, operation] of ops.entries()) {
+    try {
+      if (!operation || typeof operation !== "object" || Array.isArray(operation)) {
+        throw new Error("expected an operation object");
+      }
+      const { op, path } = operation;
+      if (!owns(operation, "op") || !["add", "remove", "replace"].includes(op)) {
+        throw new Error(`unsupported operation ${JSON.stringify(op)}`);
+      }
+      if (!owns(operation, "path")) throw new Error("missing path");
+      const parts = pointerParts(path);
+      if (op !== "remove" && !owns(operation, "value")) throw new Error("missing value");
+      const value = op === "remove" ? undefined : structuredClone(operation.value);
+      if (!parts.length) {
+        if (op !== "add" && document === undefined) throw new Error("root does not exist");
+        document = value;
+        continue;
+      }
+      const key = parts.pop();
+      let parent = document;
+      for (const part of parts) parent = parent[existing(parent, part)];
+      if (Array.isArray(parent)) {
+        const i = op === "add" ? arrayIndex(key, parent.length, true) : existing(parent, key);
+        if (op === "replace") parent[i] = value;
+        else if (op === "remove") parent.splice(i, 1);
+        else parent.splice(i, 0, value);
+      } else {
+        if (parent === null || typeof parent !== "object") throw new Error("path parent is not a container");
+        if (op !== "add") existing(parent, key);
+        if (op === "remove") delete parent[key];
+        else Object.defineProperty(parent, key, { value, writable: true, enumerable: true, configurable: true });
+      }
+    } catch (error) {
+      throw new Error(`patch[${index}] (${JSON.stringify(operation?.path)}): ${error.message}`, { cause: error });
+    }
+  }
+  return document;
+}
+
+// Validate before binding so malformed patches never reach the evaluator.
+export function validateRefineSpec(spec, catalog, referenceLength) {
+  const result = validateSpec(spec, { catalog, referenceLength });
+  if (!result.ok) throw new Error(`Invalid pattern spec: ${result.errors.join("; ")}`);
+}
+
+export function resolveRefineResponse(raw, originalSpec, catalog, reference) {
+  const { patch, unresolved } = JSON.parse(raw) ?? {};
+  if (!Array.isArray(patch) || typeof unresolved !== "string") {
+    throw new Error("Expected a patch array and an unresolved message.");
+  }
+  if (!patch.length) return { unresolved: unresolved.trim() || "No changes could be made." };
+
+  const { spec: patched } = dropConstraintOnlyAttributes(applyPatch(originalSpec, patch), catalog);
+  validateRefineSpec(patched, catalog, reference.length);
+  const bound = bindAnchors(patched, reference);
+  if (!bound.ok) throw new Error(`Anchor binding failed: ${bound.errors.join("; ")}`);
+  return { spec: bound.spec };
+}
+
+export const REPAIR_SYSTEM_PROMPT = "You repair a response that failed validation. You receive the invalid response, the validator errors, the expected output format, and the feature catalog. Return only the corrected response as raw JSON in the same format. You may correct field names, types, enumeration values, and missing required fields. Do not add, remove, or reinterpret constraints, attributes, anchors, gap rules, or any value. Do not output SQL, code, Markdown, or prose outside the JSON.";
+const repairError = "The interpreter's answer was not valid, even after one repair.";
+
+export function buildRepairInput(kind, invalidResponse, errors, catalog) {
+  const output_format = kind === "spec"
+    ? { schema: PATTERN_SPEC_SCHEMA_GUIDE, forms: CONSTRAINT_FORMS_GUIDE }
+    : '{ "patch": [RFC 6902 add, remove or replace operations], "unresolved": "" }';
+  return { kind, invalid_response: invalidResponse, validator_errors: errors, output_format, feature_catalog: catalog };
+}
+
+function withinKeyEdits(a, b, remaining) {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (i === a.length || i === b.length) return Math.abs(a.length - b.length) <= remaining;
+  return remaining > 0 && Math.abs(a.length - b.length) <= remaining && (
+    withinKeyEdits(a.slice(i + 1), b.slice(i + 1), remaining - 1) ||
+    withinKeyEdits(a.slice(i + 1), b.slice(i), remaining - 1) ||
+    withinKeyEdits(a.slice(i), b.slice(i + 1), remaining - 1));
+}
+
+function similarKey(from, to) {
+  const a = from.toLowerCase(), b = to.toLowerCase();
+  return a.startsWith(b) || b.startsWith(a) || withinKeyEdits(a, b, 2);
+}
+
+// Compare by path. Renames must pair unknown and required keys unambiguously by name.
+function sameContent(before, after, errors = [], path = "", kind = "", revalidate = null) {
+  if (before === after) return true;
+  const prefix = path ? `${path}.` : kind === "spec" ? "spec." : "";
+  const named = (field, message = "") => errors.some((e) => e.startsWith(`${field}: ${message}`));
+  const compare = (a, b, field) => sameContent(a, b, errors, field, kind, revalidate);
+  if (Array.isArray(before) || Array.isArray(after)) return Array.isArray(before) && Array.isArray(after) &&
+    before.length === after.length && before.every((value, i) => compare(value, after[i], `${path}[${i}]`));
+  if (before && after && typeof before === "object" && typeof after === "object") {
+    const keys = Object.keys(before), removed = keys.filter((key) => !owns(after, key));
+    const defaults = (path ? [] : kind === "spec" ? ["explanations", "assumptions", "unresolved"] : kind === "patch" ? ["unresolved"] : [])
+      .filter((key) => !owns(before, key) && !removed.some((from) => similarKey(from, key)) &&
+        (kind === "patch" ? after[key] === "" : Array.isArray(after[key]) && !after[key].length));
+    const added = Object.keys(after).filter((key) => !owns(before, key) && !defaults.includes(key));
+    if (removed.length !== added.length) return false;
+    if (removed.length) {
+      const required = errors.filter((e) => e.startsWith(prefix) && /^\w+: required field$/.test(e.slice(prefix.length)) &&
+        !defaults.some((key) => e === `${prefix}${key}: required field`));
+      if (required.length !== added.length || !added.every((key) => named(`${prefix}${key}`, "required field"))) return false;
+      const unknown = (key) => named(`${prefix}${key}`, "unknown field");
+      const pairs = removed.map((key) => /^[\w-]+$/.test(key) && unknown(key) &&
+        !keys.some((to) => !unknown(to) && similarKey(key, to)) ? added.filter((to) => similarKey(key, to)) : []);
+      if (pairs.some((matches) => matches.length !== 1) || new Set(pairs.flat()).size !== added.length) return false;
+      const renames = removed.map((key, i) => [key, pairs[i][0], before[key]]);
+      if (revalidate) {
+        // Expose the original values at their corrected paths so validation can name child errors.
+        for (const [from, to, value] of renames) { before[to] = value; delete before[from]; }
+        errors = revalidate();
+      }
+      if (!renames.every(([, key, value]) => compare(value, after[key], path ? `${path}.${key}` : key))) return false;
+    }
+    return keys.every((key) => removed.includes(key) || compare(before[key], after[key], path ? `${path}.${key}` : key));
+  }
+  if (typeof before !== "string" || !named(path)) return false;
+  if (typeof after === "number") return /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(before) && Number(before) === after;
+  if (typeof after === "boolean") return before === String(after);
+  const enumField = /(?:^|\.)(priority|selector|type|trend|aggregate|provenance|source)$/.test(path);
+  return typeof after === "string" && before.toLowerCase() === after.toLowerCase() &&
+    (enumField || named(path, "expected user or api"));
+}
+
+function sameSpecContent(first, next, catalog, referenceLength) {
+  const original = structuredClone(first.document);
+  return sameContent(original, next.document, first.guardErrors, "", "spec",
+    () => validateSpec(original, { catalog, referenceLength }).errors);
+}
+
+function lexicalJSON(raw, clean = false) {
+  const text = clean ? raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1")
+    .replace(/"(?:[^"\\]|\\[\s\S])*"|,(?=\s*[}\]])/g, (token) => token === "," ? "" : token) : raw;
+  const parsed = JSON.parse(text);
+  // JSON.parse discards duplicate keys, so it cannot prove that all values survived in that case.
+  const keyCount = (input) => [...input.matchAll(/"(?:[^"\\]|\\[\s\S])*"(\s*:)?/g)].filter((m) => m[1]).length;
+  if (keyCount(text) !== keyCount(JSON.stringify(parsed))) throw new Error("Ambiguous JSON keys");
+  return parsed;
+}
+
+async function withRepair(kind, response, catalog, send, evaluate, preserves) {
+  const first = evaluate(response);
+  if (!["parse", "envelope", "validate"].includes(first.stage)) {
+    return { ...first.result, llmResponse: response, repaired: false };
+  }
+  try {
+    const fixed = await send(REPAIR_SYSTEM_PROMPT, buildRepairInput(kind, response, first.errors, catalog));
+    const next = evaluate(fixed);
+    if (next.stage === "done") {
+      const syntaxOnly = first.stage === "parse";
+      const before = lexicalJSON(response, syntaxOnly), after = lexicalJSON(fixed);
+      if (syntaxOnly ? sameContent(before, after, [], "", kind) : preserves(first, next)) {
+        return { ...next.result, llmResponse: fixed, repaired: true };
+      }
+    }
+    console.warn("Interpreter repair rejected", first.errors, next.errors ?? next.result?.error ?? "Content changed");
+  } catch (error) {
+    console.warn("Interpreter repair rejected", first.errors, error);
+  }
+  return { error: repairError, repaired: false };
+}
+
+function evaluateResponse(raw, catalog, blockCount, refinement = null) {
+  let parsed;
+  try { parsed = JSON.parse(raw); }
+  catch (error) { return { stage: "parse", errors: [error.message] }; }
+  let document = parsed;
+  if (refinement) {
+    const { patch, unresolved } = parsed ?? {};
+    const errors = [["patch", Array.isArray(patch), "an array"], ["unresolved", typeof unresolved === "string", "a string"]]
+      .flatMap(([key, valid, type]) => valid ? [] : [`${key}: ${owns(parsed ?? {}, key) ? `expected ${type}` : "required field"}`]);
+    if (errors.length) return { stage: "envelope", parsed, errors: [...errors,
+      ...Object.keys(parsed ?? {}).filter((key) => key !== "patch" && key !== "unresolved").map((key) => `${key}: unknown field`)] };
+    if (!patch.length) return { stage: "done", parsed, result: { unresolved: unresolved.trim() || "No changes could be made." } };
+    try { document = applyPatch(refinement.original, patch); }
+    catch (error) { return { stage: "apply", result: { error: error.message } }; }
+  }
+  const { spec } = dropConstraintOnlyAttributes(document, catalog);
+  const { ok, errors } = validateSpec(spec, { catalog, referenceLength: blockCount });
+  // Guard before dropping unused attributes, which could hide drift or shift validator paths.
+  if (!ok) return { stage: "validate", errors, parsed, document,
+    guardErrors: document === spec ? errors : validateSpec(document, { catalog, referenceLength: blockCount }).errors };
+  if (refinement) {
+    const bound = bindAnchors(spec, refinement.blocks);
+    if (!bound.ok) return { stage: "bind", result: { error: `Anchor binding failed: ${bound.errors.join("; ")}` } };
+    return { stage: "done", parsed, document, result: { spec: bound.spec } };
+  }
+  return { stage: "done", parsed, document, result: { spec } };
+}
+
+export function interpretWithRepair({ response, catalog, blockCount, send }) {
+  return withRepair("spec", response, catalog, send, (raw) => evaluateResponse(raw, catalog, blockCount),
+    (first, next) => sameSpecContent(first, next, catalog, blockCount));
+}
+
+export function refineWithRepair({ response, original, catalog, blocks, send }) {
+  return withRepair("patch", response, catalog, send,
+    (raw) => evaluateResponse(raw, catalog, blocks.length, { original, blocks }), (first, next) => {
+      if (first.stage === "envelope") {
+        // A renamed envelope member must carry the exact same operation array.
+        const patch = first.parsed?.patch ?? next.parsed.patch;
+        return sameContent(first.parsed, next.parsed, first.errors, "", "patch") &&
+          sameContent(applyPatch(original, patch), applyPatch(original, next.parsed.patch));
+      }
+      const { patch: _before, ...before } = first.parsed;
+      const { patch: _after, ...after } = next.parsed;
+      return sameContent(before, after) && sameSpecContent(first, next, catalog, blocks.length);
+    });
+}
+
+const contributor = (value) => ({ user: "Human", api: "AI" })[value] ?? value;
+const blockRange = (min, max) => `${min === max ? min : `${min}–${max}`} ${min === max && min === 1 ? "block" : "blocks"}`;
+
+function attributeContent({ feature_id, scope, expected, priority }) {
+  return { feature_id, scope, kind: expected.trend ? "Trend" : scope.window ? "Average" : "Value", priority };
+}
+
+function previewFormat(spec, catalog) {
+  const feature = (id) => catalog.find((entry) => entry.id === id);
+  const label = (id) => feature(id)?.label ?? "Feature";
+  const percent = (n) => `${Number((n * 100).toPrecision(15))}%`;
+  const value = (id, n) => typeof n === "string" ? contributor(n) : feature(id)?.unit === "seconds" ? `${n} s`
+    : feature(id)?.unit === "ratio_0_1" ? percent(n) : n;
+  const predicate = (p) => `${label(p.feature_id)} ${p.operator} ${value(p.feature_id, p.value)}`;
+  const event = (id) => `Event ${spec.span.anchors.findIndex((a) => a.id === id) + 1}`;
+  const anchor = (a) => `${a.selector === "last-matching" ? "last" : "first"} block where ${predicate(a.predicate)}${a.after ? ` after ${event(a.after)}` : ""}`;
+  const block = (ref) => ref.anchor_id ? anchor(spec.span.anchors.find((a) => a.id === ref.anchor_id)) : `block ${ref.offset + 1}`;
+  const at = (id, ref) => `${label(ref.feature_id ?? id)} at ${block(ref)}`;
+  const inWindow = (source) => source ? `${contributor(source)} blocks` : "all blocks";
+  const aggregate = (id, ref) => `${{ min: "Minimum", max: "Maximum", mean: "Average", sum: "Total" }[ref.aggregate]} ${label(ref.feature_id ?? id)} across ${inWindow(ref.source)}`;
+  function rule(entry) {
+    const { feature_id: id, type, left, operator, right, expected } = entry;
+    if (expected) {
+      const { scope, kind, priority } = attributeContent(entry);
+      const where = scope.window ? `${label(id)} across ${inWindow(scope.source)}` : at(id, scope);
+      return `${where}: ${kind} (${priority === "primary" ? "Primary" : "Secondary"})`;
+    }
+    const limit = value(id, right?.value);
+    if (left.sequence) return `Contributor order: ${right.sources?.map(contributor).join(" → ") ?? "same as the reference"}`;
+    if (type === "count") return `Number of blocks where ${predicate(left.predicate)}: ${operator} ${right.value}`;
+    if (type === "ratio") return `${at(id, left.numerator)} ÷ ${at(id, left.denominator)} ${operator} ${right.value}`;
+    if (type === "trend") return `${label(id)} across ${inWindow(left.source)}: ${operator === ">" ? "increasing" : "decreasing"}`;
+    if (type === "aggregate") return `${aggregate(id, left)} ${operator} ${right.aggregate ? aggregate(id, right) : limit}`;
+    if (type === "session-position") return `${id === "time" ? "Elapsed session time" : label(id)} at ${block(left)} ${operator} ${percent(right.value)} of session`;
+    return `${at(id, left)} ${operator} ${type === "pairwise" ? at(id, right) : limit}`;
+  }
+  return { rule, anchors: () => spec.span.anchors.map((a) => `${event(a.id)}: ${anchor(a)}`).join("; "),
+    gaps: () => spec.span.gaps.map((g) => `${event(g.left)} to ${event(g.right)}: ${blockRange(g.min_blocks, g.max_blocks)} (${g.constrain_intermediate ? "checked" : "not checked"})`).join("; ") };
+}
+
+export function describeSpecChanges(originalSpec, revisedSpec, catalog) {
+  const lines = [];
+  const before = previewFormat(originalSpec, catalog), after = previewFormat(revisedSpec, catalog);
+  for (const key of ["constraints", "attributes"]) {
+    const oldRules = new Map(originalSpec[key].map((rule) => [rule.id, rule]));
+    const newRules = new Map(revisedSpec[key].map((rule) => [rule.id, rule]));
+    for (const [id, rule] of oldRules) if (!newRules.has(id)) lines.push(`Removed: ${before.rule(rule)}`);
+    for (const [id, rule] of newRules) {
+      if (!oldRules.has(id)) lines.push(`Added: ${after.rule(rule)}`);
+      else {
+        const content = key === "attributes" ? attributeContent : (value) => value;
+        if (!sameContent(content(oldRules.get(id)), content(rule))) lines.push(`Changed: ${after.rule(rule)}`);
+      }
+    }
+  }
+  const length = ({ span }) => blockRange(span.min_blocks, span.max_blocks);
+  if (length(originalSpec) !== length(revisedSpec)) lines.push(`Length: ${length(originalSpec)} → ${length(revisedSpec)}`);
+  if (before.anchors() !== after.anchors()) lines.push(`Required events changed: ${after.anchors() || "None"}`);
+  if (before.gaps() !== after.gaps()) lines.push(`Blocks in between changed: ${after.gaps() || "None"}`);
+  return lines;
 }

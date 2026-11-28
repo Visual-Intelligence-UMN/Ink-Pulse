@@ -17,8 +17,9 @@
     convertPatternToSignal,
     convertChartBlocksToCatalogBlocks,
     hashPrompt,
+    interpretWithRepair,
   } from "../lib/interpreterPrompt.js";
-  import { validateSpec, bindAnchors, dropConstraintOnlyAttributes } from "../lib/patternSpec.js";
+  import { bindAnchors } from "../lib/patternSpec.js";
   import { pendingRatioIds, USE_SPEC_INTERPRETER } from "../lib/specSearch.js";
 
   let provider = loadProvider();
@@ -486,18 +487,14 @@
           catalog,
           { sessionContext },
         );
-        const raw = await sendMessageToAPI(userInput, request);
+        const key = apiKey, requestProvider = provider;
+        const send = (prompt, payload) => sendChat(prompt, payload, key, undefined, requestProvider);
+        const response = await send(SPEC_SYSTEM_PROMPT, request);
         if (catalogToken !== getCatalogToken()) return;
-
-        const { spec: parsed } = dropConstraintOnlyAttributes(JSON.parse(raw), catalog);
-        const validation = validateSpec(parsed, {
-          catalog,
-          referenceLength: catalogBlocks.length,
-        });
-        if (!validation.ok) {
-          throw new Error(`Invalid pattern spec: ${validation.errors.join("; ")}`);
-        }
-        const bound = bindAnchors(parsed, catalogBlocks);
+        const revised = await interpretWithRepair({ response, catalog, blockCount: catalogBlocks.length, send });
+        if (catalogToken !== getCatalogToken()) return;
+        if (revised.error) throw new Error(revised.error);
+        const bound = bindAnchors(revised.spec, catalogBlocks);
         if (!bound.ok) {
           throw new Error(`Anchor binding failed: ${bound.errors.join("; ")}`);
         }
@@ -508,7 +505,7 @@
           pendingIds: pendingRatioIds(bound.spec, catalogBlocks, sessionContext, catalog),
           userInput,
           llmRequest: request,
-          llmResponse: raw,
+          llmResponse: revised.llmResponse,
           systemPromptHash: SYSTEM_PROMPT_HASH,
         });
         return;

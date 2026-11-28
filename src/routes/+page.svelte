@@ -54,14 +54,15 @@
   import ColorSettingsPanel from "../components/ColorSettingsPanel.svelte";
   import ExplanationList from "../components/explanationList.svelte";
   import { convertChartBlocksToCatalogBlocks, DEFAULT_FEATURE_CATALOG_CSV, hashPrompt, loadFeatureCatalog } from "$lib/interpreterPrompt.js";
-  import { buildSegmentTable, dropConstraintOnlyAttributes, estimateSpecSearchCost, mergeOverlappingWindows, runSpecSql } from "$lib/patternSpec.js";
-  import { loadApiKey, sendChat } from "$lib/chat.js";
+  import { bindAnchors, buildSegmentTable, dropConstraintOnlyAttributes, estimateSpecSearchCost, mergeOverlappingWindows, runSpecSql } from "$lib/patternSpec.js";
+  import { loadApiKey, loadProvider, sendChat } from "$lib/chat.js";
   import {
     REFINE_SYSTEM_PROMPT,
     buildRefineInput,
-    resolveRefineResponse,
+    describeSpecChanges,
+    refineWithRepair,
     validateRefineSpec,
-  } from "$lib/refinePrompt.js";
+  } from "$lib/interpreterPrompt.js";
   import {
     createSpecRerankRunner,
     makeSpecSearchRecord,
@@ -264,6 +265,10 @@
   let refineMessage = "";
   let refineError = "";
   let refineRequest = null;
+  let refineApply = null;
+  let refinePreview = null;
+  let refineNumber = 0;
+  $: discardStaleRefine(selectedPatternForDetail, selectedDataset, refineText, catalogToken, refineNumber, currentView);
   let activePatternId = null;
 
   // Loading state for pattern import
@@ -4253,7 +4258,8 @@
 
   function resetRefine() {
     refineRequest?.abort();
-    refineRequest = null;
+    refineApply?.abort();
+    refineRequest = refineApply = refinePreview = null;
     refineText = "";
     refineMessage = "";
     refineError = "";
@@ -4286,41 +4292,89 @@
     activePatternId = null;
   }
 
-  async function handleRefine() {
-    const saved = selectedPatternForDetail;
-    const userInput = refineText.trim();
-    const token = catalogToken;
-    const catalog = featureCatalog;
-    if (!token || saved?.searchSpec?.mode !== "spec" || !userInput || refineRequest) return;
+  function matchesRefine(context, pattern, dataset, text, token, number, view) {
+    return context && view === "pattern-detail" && context.number === number && context.token === token &&
+      context.dataset === dataset && context.id === pattern?.id && context.text === text &&
+      context.originalJSON === JSON.stringify(pattern?.searchSpec?.spec);
+  }
 
-    const request = new AbortController();
-    refineRequest = request;
+  function discardStaleRefine(pattern, dataset, text, token, number, view) {
+    if (!refinePreview || matchesRefine(refinePreview.context, pattern, dataset, text, token, number, view)) return;
+    refinePreview = null;
     refineError = "";
-    refineMessage = "";
+  }
+
+  const isCurrentRefine = (context, request) => !request.signal.aborted && matchesRefine(context,
+    selectedPatternForDetail, selectedDataset, refineText, catalogToken, refineNumber, currentView);
+
+  function bindRefineSpec(spec, catalog, blocks) {
+    validateRefineSpec(spec, catalog, blocks.length);
+    const bound = bindAnchors(spec, blocks);
+    if (!bound.ok) throw new Error(`Anchor binding failed: ${bound.errors.join("; ")}`);
+    return bound.spec;
+  }
+
+  async function handleRefine() {
+    const saved = selectedPatternForDetail, userInput = refineText.trim();
+    if (!catalogToken || saved?.searchSpec?.mode !== "spec" || !userInput || refineRequest || refineApply) return;
+    const context = { number: ++refineNumber, id: saved.id, dataset: selectedDataset, text: refineText,
+      originalJSON: JSON.stringify(saved.searchSpec.spec), token: catalogToken, catalog: structuredClone(featureCatalog) };
+    const { catalog } = context;
+    const request = refineRequest = new AbortController();
+    refinePreview = null;
+    refineError = refineMessage = "";
     try {
       const detail = saved.searchDetail;
-      const sessionId = detail?.sessionId;
-      if (!sessionId || !detail.data?.length || saved.dataset !== selectedDataset) {
+      if (!detail?.sessionId || !detail.data?.length || saved.dataset !== context.dataset) {
         throw new Error("The saved reference is not available in this dataset.");
       }
-      const selection = structuredClone(detail);
-      const { blocks } = convertChartBlocksToCatalogBlocks(selection.data);
-      const { spec: original } = dropConstraintOnlyAttributes(saved.searchSpec.spec, catalog);
+      const { blocks } = convertChartBlocksToCatalogBlocks(detail.data);
+      const { spec: original } = dropConstraintOnlyAttributes(JSON.parse(context.originalJSON), catalog);
       validateRefineSpec(original, catalog, blocks.length);
       const llmRequest = buildRefineInput(original, catalog, userInput);
-      const llmResponse = await sendChat(REFINE_SYSTEM_PROMPT, llmRequest, loadApiKey(), request.signal);
-      if (request.signal.aborted || token !== catalogToken) return;
-      const revised = resolveRefineResponse(llmResponse, original, catalog, blocks);
-      if (!revised.spec) {
-        refineMessage = (revised.unresolved || "Could not apply that change to this pattern.").replace(/^unrepresentable:\s*/i, "");
-        return;
+      const key = loadApiKey(), provider = loadProvider();
+      const send = (prompt, payload) => sendChat(prompt, payload, key, request.signal, provider);
+      const response = await send(REFINE_SYSTEM_PROMPT, llmRequest);
+      if (!isCurrentRefine(context, request)) return;
+      const revised = await refineWithRepair({ response, original, catalog, blocks, send });
+      if (!isCurrentRefine(context, request)) return;
+      if (revised.error && revised.llmResponse) throw new Error(revised.error);
+      if (revised.error) { refineError = revised.error; return; }
+      if (!revised.spec) { refineMessage = revised.unresolved.replace(/^unrepresentable:\s*/i, ""); return; }
+      const spec = bindRefineSpec(revised.spec, catalog, convertChartBlocksToCatalogBlocks(selectedPatternForDetail.searchDetail.data).blocks);
+      refinePreview = { context, spec, lines: describeSpecChanges(original, spec, catalog),
+        userInput, llmRequest, llmResponse: revised.llmResponse };
+    } catch (error) {
+      if (isCurrentRefine(context, request)) refineError = `Could not refine pattern: ${error.message}`;
+    } finally {
+      if (refineRequest === request) refineRequest = null;
+    }
+  }
+
+  async function handleApplyRefine() {
+    const preview = refinePreview, saved = selectedPatternForDetail;
+    if (!preview?.lines.length || refineRequest || refineApply) return;
+    const { context, userInput, llmRequest, llmResponse } = preview;
+    const { token, dataset, catalog } = context;
+    const request = refineApply = new AbortController();
+    if (!isCurrentRefine(context, request)) { refineApply = null; return; }
+    refineError = "";
+    try {
+      const selection = structuredClone(saved.searchDetail), { sessionId } = selection;
+      const { blocks } = convertChartBlocksToCatalogBlocks(selection.data);
+      const spec = bindRefineSpec(preview.spec, catalog, blocks);
+      const table = specSegmentTable;
+      if (spec.span.min_blocks !== spec.span.max_blocks && table?.token === token &&
+          table.dataset === dataset && table.csv === CSVData) {
+        const { windows, maxBlockCopies } = estimateSpecSearchCost(table.allSessionBlocks.map((blocks) => blocks.length), spec.span);
+        if (windows > 200_000 || maxBlockCopies > 2_000_000) { refineError = tooManyWindows; return; }
       }
 
       // The detail panel can be opened without a current session, or from another session.
       let session = $clickSession?.sessionId === sessionId ? $clickSession : $storeSessionData.get(sessionId);
       if (!session) {
         await fetchData(sessionId, false);
-        if (request.signal.aborted || token !== catalogToken) return;
+        if (!isCurrentRefine(context, request) || refinePreview !== preview) return;
         session = $storeSessionData.get(sessionId);
       }
       if (!session) throw new Error("Could not restore the saved reference session.");
@@ -4334,7 +4388,7 @@
       handleBackFromDetail();
       // Mount the session charts first; the line chart clears its brush when it mounts.
       await tick();
-      if (token !== catalogToken) return;
+      if (token !== catalogToken || dataset !== selectedDataset || context.number !== refineNumber) return;
 
       selection.count = blocks.length;
       selectedPatterns = { [sessionId]: selection };
@@ -4344,7 +4398,7 @@
       specInterpretation = {
         reference: selection.data,
         catalogToken: token,
-        draft: revised.spec,
+        draft: spec,
         pendingIds: [],
         userInput,
         originalUserInput: saved.searchSpec.userInput || "",
@@ -4354,9 +4408,9 @@
       };
       await searchPattern(sessionId);
     } catch (error) {
-      if (!request.signal.aborted && token === catalogToken) refineError = `Could not refine pattern: ${error.message}`;
+      if (isCurrentRefine(context, request)) refineError = `Could not refine pattern: ${error.message}`;
     } finally {
-      if (refineRequest === request) refineRequest = null;
+      if (refineApply === request) refineApply = null;
     }
   }
 
@@ -6084,10 +6138,10 @@
                     id="refine-pattern"
                     bind:value={refineText}
                     placeholder="Describe what to change…"
-                    disabled={Boolean(refineRequest)}
+                    disabled={Boolean(refineRequest || refineApply)}
                     rows="3"
                   ></textarea>
-                  <button class="search-pattern-button" disabled={Boolean(refineRequest) || !refineText.trim()}>
+                  <button class="search-pattern-button" disabled={Boolean(refineRequest || refineApply) || !refineText.trim()}>
                     {refineRequest ? "Refining…" : "Refine"}
                   </button>
                   {#if refineError}
@@ -6095,6 +6149,19 @@
                   {:else if refineMessage}
                     <div class="refine-notice" role="status">
                       <strong>Unable to apply change:</strong> {refineMessage}
+                    </div>
+                  {/if}
+                  {#if refinePreview}
+                    <div role="status">
+                      {#if refinePreview.lines.length}
+                        <ul>{#each refinePreview.lines as line}<li>{line}</li>{/each}</ul>
+                        <button type="button" class="search-pattern-button" disabled={Boolean(refineRequest || refineApply)}
+                          on:click={handleApplyRefine}>Apply and search</button>
+                      {:else}
+                        <p>No change.</p>
+                      {/if}
+                      <button type="button" class="search-pattern-button" disabled={Boolean(refineApply)}
+                        on:click={() => { refinePreview = null; refineError = ""; }}>Cancel</button>
                     </div>
                   {/if}
                 </form>

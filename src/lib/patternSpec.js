@@ -192,6 +192,7 @@ export function validateSpec(spec, { catalog, referenceLength } = {}) {
       if (!natural(spec.span[key]) || spec.span[key] === 0) fail(`span.${key}`, "expected a positive safe integer");
     }
     if (spec.span.min_blocks > spec.span.max_blocks) fail("span", "minimum span cannot exceed maximum");
+    const incoming = Array.from({ length: Array.isArray(spec.span.anchors) ? spec.span.anchors.length : 0 }, () => []);
     let lastOffset = -1;
     list(spec.span.anchors, "span.anchors", (anchor, path, index) => {
       if (!shape(anchor, path, ["id", "selector", "after", "predicate"], ["offset"])) return;
@@ -218,9 +219,18 @@ export function validateSpec(spec, { catalog, referenceLength } = {}) {
       for (const key of ["min_blocks", "max_blocks"]) {
         if (!natural(gap[key])) fail(`${path}.${key}`, "expected a nonnegative safe integer");
       }
+      const left = anchors.get(gap.left), right = anchors.get(gap.right);
+      if (natural(gap.min_blocks) && left < right) incoming[right].push([left, gap.min_blocks]);
       if (natural(gap.min_blocks) && natural(gap.max_blocks) && gap.min_blocks > gap.max_blocks) fail(path, "minimum gap cannot exceed maximum");
       if (typeof gap.constrain_intermediate !== "boolean") fail(`${path}.constrain_intermediate`, "expected a boolean");
     });
+    // Each anchor follows its predecessor and any earlier anchors linked by gaps.
+    const positions = [];
+    for (const edges of incoming) positions.push(edges.reduce((pos, [left, min]) => Math.max(pos, positions[left] + min + 1),
+      (positions.at(-1) ?? -1) + 1));
+    if (natural(spec.span.max_blocks) && (positions.at(-1) ?? -1) + 1 > spec.span.max_blocks) {
+      fail("span", "the events and the blocks required between them need more than max_blocks blocks");
+    }
   }
 
   list(spec.attributes, "attributes", (entry, path) => {
