@@ -1,6 +1,7 @@
-import { bindAnchors, DEFAULT_SEGMENTATION, evaluateSpec, validateSpec } from "./patternSpec.js";
-import { hashPrompt, SPEC_PROMPT_HASH } from "./interpreterPrompt.js";
+import { bindAnchors, DEFAULT_SEGMENTATION, evaluateSpec, specCompatibility, validateSpec } from "./patternSpec.js";
+import { hashPrompt, loadFeatureCatalog, SPEC_PROMPT_HASH } from "./interpreterPrompt.js";
 
+export { DEFAULT_SEGMENTATION };
 export const USE_SPEC_INTERPRETER = true;
 
 // Check the multiplier itself, not whether unrelated clauses match the reference.
@@ -78,6 +79,164 @@ export function makeSpecSearchRecord(interpretation, count, catalog) {
   const validation = validateSpec(spec, { catalog, referenceLength: count });
   if (!validation.ok) throw new Error(`Invalid pattern spec: ${validation.errors.join("; ")}`);
   return { mode: "spec", spec, userInput, llmRequest, llmResponse, systemPromptHash };
+}
+
+// Block fields each catalog feature is computed from (see FEATURE_CATALOG provenance).
+const FEATURE_FIELDS = {
+  source: [["source"]],
+  progress: [["start_progress", "startProgress"], ["end_progress", "endProgress"]],
+  time: [["start_time", "startTime"], ["end_time", "endTime"]],
+  semantic_change: [["residual_vector_norm"]],
+};
+
+function collectFeatureIds(node, out = new Set()) {
+  if (Array.isArray(node)) node.forEach((item) => collectFeatureIds(item, out));
+  else if (node && typeof node === "object") {
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "feature_id" && typeof value === "string") out.add(value);
+      else collectFeatureIds(value, out);
+    }
+  }
+  return out;
+}
+
+// Event-block scheme the bundled datasets use (README: a block ends when the writer requests
+// an AI suggestion or accepts an AI insertion). Segment files do not record it, so a dataset
+// may declare it in static/dataset/<name>/meta.json; otherwise DEFAULT_SEGMENTATION is assumed.
+export const NORMALIZATION_NOTE = "robust_iqr over the searched dataset (computed at search time)";
+
+// meta.json (all keys optional):
+// { "segmentation": "human-ai-interaction",
+//   "features": { "semantic_change": { "version": "model-name" } } }
+export function normalizeDatasetMeta(meta) {
+  const declared = typeof meta?.segmentation === "string" && meta.segmentation.trim();
+  const versions = {};
+  for (const [id, entry] of Object.entries(meta?.features ?? {})) {
+    if (entry?.version) versions[id] = String(entry.version);
+  }
+  return {
+    segmentation: declared || DEFAULT_SEGMENTATION,
+    segmentationAssumed: !declared,
+    featureVersions: versions,
+  };
+}
+
+// Recorded on every saved pattern (paper App. C.4); excluded ids make the saved result
+// set reproducible on the same dataset.
+/** @param {any} meta @param {Iterable<string>} [excludedSegmentIds] @param {any} [rankingWeights] @param {any} [extra] */
+export function buildReproducibility(meta, excludedSegmentIds = [], rankingWeights = null, extra = {}) {
+  const info = normalizeDatasetMeta(meta);
+  const {
+    spec = null,
+    catalog = null,
+    segmentation = null,
+    excludedExamples = null,
+    model = null,
+    promptHash = null,
+    promptVersion = null,
+    threshold = null,
+    sessionBestDistances = null,
+  } = extra ?? {};
+  const normalizedWeights = Array.isArray(rankingWeights)
+    ? [...rankingWeights]
+    : rankingWeights && typeof rankingWeights === "object"
+      ? Object.fromEntries(["s", "p", "sem", "tr"].map((key) => [key, Number(rankingWeights[key]) || 0]))
+      : null;
+  const catalogVersions = Array.isArray(catalog) && catalog.length ? buildFeatureVersions(catalog) : null;
+  const featureVersions = catalogVersions
+    ? { ...info.featureVersions, catalog: catalogVersions }
+    : info.featureVersions;
+  const normalization = Array.isArray(catalog) && catalog.length
+    ? { note: NORMALIZATION_NOTE, features: buildNormalizationConfig(catalog) }
+    : NORMALIZATION_NOTE;
+  const overlapPolicy = spec
+    ? buildOverlapPolicy(spec)
+    : "per-session windows overlapping by more than half are merged (lower distance kept)";
+  const excluded = [...(excludedSegmentIds ?? [])];
+  return {
+    // Ranking weights after analyst feedback (App. C.3); re-used so the same order is reproduced.
+    rankingWeights: normalizedWeights,
+    segmentation: info.segmentationAssumed && segmentation ? segmentation : info.segmentation,
+    segmentationAssumed: info.segmentationAssumed,
+    featureVersions,
+    normalization,
+    overlapPolicy,
+    excludedSegmentIds: excluded,
+    excludedExamples: Array.isArray(excludedExamples) ? [...excludedExamples] : excluded,
+    threshold: Number.isFinite(threshold) ? threshold : null,
+    model: model ?? null,
+    promptHash: promptHash ?? null,
+    promptVersion: promptVersion ?? null,
+    ...(sessionBestDistances ? { sessionBestDistances } : {}),
+  };
+}
+
+const blockHas = (block, names) =>
+  names.some((name) => (name === "source" ? block?.[name] != null : Number.isFinite(block?.[name])));
+
+// Decide whether a saved spec can run on another dataset (paper App. C.5). `sampleBlocks` are
+// blocks of the target dataset; `targetMeta` is its meta.json (or null). Nothing is dropped
+// silently: `errors` block reuse, `warnings` must be confirmed by the user.
+// Omit `sampleBlocks` for same-dataset reuse (only the spec itself is validated).
+export function checkSpecCompatibility(saved, { sampleBlocks = null, targetMeta = null, catalog = null } = {}) {
+  const errors = [];
+  const warnings = [];
+  const spec = saved?.searchSpec?.spec;
+  const length = saved?.searchDetail?.data?.length;
+  if (saved?.searchSpec?.mode !== "spec" || !spec) {
+    return { ok: false, errors: ["This pattern was not saved with a typed specification, so it cannot be re-run."], warnings };
+  }
+  if (!length || !saved.searchDetail?.data) {
+    return { ok: false, errors: ["The saved reference episode is missing."], warnings };
+  }
+  const activeCatalog = Array.isArray(catalog) ? catalog : loadFeatureCatalog(undefined).catalog;
+  const validation = validateSpec(spec, { catalog: activeCatalog, referenceLength: length });
+  if (!validation.ok) errors.push(...validation.errors.map((e) => `Specification no longer valid: ${e}`));
+  const target = normalizeDatasetMeta(targetMeta);
+  const record = saved.reproducibility ?? saved.artifact;
+  const catalogCompat = specCompatibility(spec, activeCatalog, {
+    segmentation: record?.segmentation,
+    currentSegmentation: target.segmentation,
+  });
+  if (!catalogCompat.ok) {
+    for (const { feature_id, reason } of catalogCompat.problems) {
+      if (feature_id === "segmentation" && sampleBlocks) continue;
+      errors.push(`${feature_id}: ${reason}`);
+    }
+  }
+  if (!sampleBlocks) return { ok: errors.length === 0, errors, warnings };
+
+  const features = collectFeatureIds({ a: spec.attributes, c: spec.constraints, s: spec.span.anchors });
+  if (!sampleBlocks.length) errors.push("The dataset has no blocks to search.");
+  for (const id of features) {
+    const alternatives = FEATURE_FIELDS[id];
+    if (!alternatives) { errors.push(`Feature "${id}" is not defined for this dataset.`); continue; }
+    for (const names of alternatives) {
+      const missing = sampleBlocks.filter((block) => !blockHas(block, names)).length;
+      if (sampleBlocks.length && missing === sampleBlocks.length) {
+        errors.push(`This dataset has no "${names[0]}" values, which the pattern needs for ${id}.`);
+      }
+    }
+    if (id === "semantic_change" && sampleBlocks.length &&
+        sampleBlocks.every((block) => !(Number(block?.residual_vector_norm) > 0))) {
+      errors.push("Semantic change is zero in every sampled block of this dataset (residual_vector_norm was not computed).");
+    }
+  }
+
+  // Segmentation scheme and derived-feature versions.
+  // Only explicit differences are reported; anything not recorded is not flagged.
+  if (record) {
+    if (record.segmentation && record.segmentation !== target.segmentation) {
+      errors.push(`Segmentation differs: the pattern uses "${record.segmentation}", this dataset uses "${target.segmentation}".`);
+    }
+    for (const id of features) {
+      if (id !== "semantic_change") continue; // only derived features have versions
+      const saves = record.featureVersions?.[id];
+      const here = target.featureVersions[id];
+      if (saves && here && saves !== here) errors.push(`Feature "${id}" was computed differently: pattern "${saves}" vs this dataset "${here}".`);
+    }
+  }
+  return { ok: errors.length === 0, errors, warnings };
 }
 
 export function selectSearchMode(specEnabled, hasSpec, interpretedQuery) {
@@ -216,42 +375,38 @@ export function buildNormalizationConfig(catalog = []) {
   );
 }
 
-export function buildSavedArtifact({
-  spec = null,
-  catalog = [],
-  segmentation = DEFAULT_SEGMENTATION_ID,
-  excludedExamples = [],
-  model = null,
-  promptHash = SPEC_PROMPT_HASH,
-  weights = null,
-} = {}) {
-  return {
-    overlapPolicy: buildOverlapPolicy(spec),
-    segmentation,
-    featureVersions: buildFeatureVersions(catalog),
-    normalization: buildNormalizationConfig(catalog),
-    excludedExamples: Array.isArray(excludedExamples) ? [...excludedExamples] : [],
-    model: model ?? null,
-    promptHash: promptHash ?? SPEC_PROMPT_HASH,
-    promptVersion: spec?.schema_version ?? "1.0",
-    weights: Array.isArray(weights) ? [...weights] : null,
-  };
-}
-
 export function normalizeSavedPattern(record) {
   if (!record || typeof record !== "object") return record;
-  const threshold = Number.isFinite(record.threshold) ? record.threshold : null;
+  const rawRepro = record.reproducibility && typeof record.reproducibility === "object" ? record.reproducibility : {};
   const rawArtifact = record.artifact && typeof record.artifact === "object" ? record.artifact : {};
-  const artifact = {
-    overlapPolicy: rawArtifact.overlapPolicy ?? null,
-    segmentation: rawArtifact.segmentation ?? null,
-    featureVersions: rawArtifact.featureVersions ?? null,
-    normalization: rawArtifact.normalization ?? null,
-    excludedExamples: Array.isArray(rawArtifact.excludedExamples) ? rawArtifact.excludedExamples : [],
-    model: rawArtifact.model ?? null,
-    promptHash: rawArtifact.promptHash ?? record.searchSpec?.systemPromptHash ?? null,
-    promptVersion: rawArtifact.promptVersion ?? record.searchSpec?.spec?.schema_version ?? null,
-    weights: Array.isArray(rawArtifact.weights) ? rawArtifact.weights : null,
+  const threshold = Number.isFinite(rawRepro.threshold)
+    ? rawRepro.threshold
+    : Number.isFinite(record.threshold)
+      ? record.threshold
+      : Number.isFinite(rawArtifact.threshold)
+        ? rawArtifact.threshold
+        : null;
+  const excluded = Array.isArray(rawRepro.excludedSegmentIds)
+    ? rawRepro.excludedSegmentIds
+    : Array.isArray(rawRepro.excludedExamples)
+      ? rawRepro.excludedExamples
+      : Array.isArray(rawArtifact.excludedExamples)
+        ? rawArtifact.excludedExamples
+        : [];
+  const reproducibility = {
+    ...rawRepro,
+    overlapPolicy: rawRepro.overlapPolicy ?? rawArtifact.overlapPolicy ?? null,
+    segmentation: rawRepro.segmentation ?? rawArtifact.segmentation ?? null,
+    featureVersions: rawRepro.featureVersions ?? rawArtifact.featureVersions ?? null,
+    normalization: rawRepro.normalization ?? rawArtifact.normalization ?? null,
+    excludedSegmentIds: [...excluded],
+    excludedExamples: Array.isArray(rawRepro.excludedExamples) ? [...rawRepro.excludedExamples] : [...excluded],
+    threshold,
+    model: rawRepro.model ?? rawArtifact.model ?? null,
+    promptHash: rawRepro.promptHash ?? rawArtifact.promptHash ?? record.searchSpec?.systemPromptHash ?? null,
+    promptVersion: rawRepro.promptVersion ?? rawArtifact.promptVersion ?? record.searchSpec?.spec?.schema_version ?? null,
+    rankingWeights: rawRepro.rankingWeights ?? (Array.isArray(rawArtifact.weights) ? [...rawArtifact.weights] : null),
+    rankingHistory: "rankingHistory" in rawRepro ? rawRepro.rankingHistory : null,
   };
-  return { ...record, threshold, artifact };
+  return { ...record, reproducibility };
 }

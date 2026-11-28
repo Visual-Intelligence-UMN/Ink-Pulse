@@ -224,8 +224,9 @@ async function importDBFromFile(file) {
 
             if (key === CACHE_KEY) {
               const existingItems = Array.isArray(existingValue) ? existingValue : [];
-              mergedValue = mergePatternItems(existingItems, importedValue);
-              console.log(`Merged ${mergedValue.length - existingItems.length} new items into ${key}`);
+              const incomingItems = Array.isArray(importedValue) ? importedValue : [];
+              mergedValue = mergePatternItems(existingItems, incomingItems);
+              // console.log(`Merged ${mergedValue.length - existingItems.length} new items into ${key}`);
             } else if (Array.isArray(existingValue) && Array.isArray(importedValue)) {
               mergedValue = [...existingValue, ...importedValue];
             } else if (
@@ -252,7 +253,7 @@ async function importDBFromFile(file) {
           try {
             const updatedData = await getFromDB(CACHE_KEY);
             searchPatternSet.set(updatedData);
-            console.log('Store updated with imported data:', updatedData);
+            // console.log('Store updated with imported data:', updatedData);
           } catch (error) {
             console.warn('Failed to refresh store:', error);
           }
@@ -279,7 +280,7 @@ export function triggerImport() {
       const file = input.files[0];
       if (file) {
         try {
-          console.log('Starting import of file:', file.name, 'Size:', file.size);
+          // console.log('Starting import of file:', file.name, 'Size:', file.size);
           await importDBFromFile(file);
           console.log('Import completed successfully!');
           resolve();
@@ -338,10 +339,10 @@ if (typeof window !== 'undefined' && typeof indexedDB !== 'undefined') {
       const blob = await fileRes.blob();
       const file = new File([blob], name, { type: blob.type || 'application/octet-stream' });
       await importDBFromFile(file);  
-      console.info(`✔ Imported ${name}`);
+      // console.info(`Imported ${name}`);
     }
 
-    console.info(`loadPattern(): finished — ${fileNames.length} file(s) processed.`);
+    // console.info(`loadPattern(): finished — ${fileNames.length} file(s) processed.`);
   } catch (err) {
     console.error('loadPattern(): failed →', err);
     throw err;   

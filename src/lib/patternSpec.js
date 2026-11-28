@@ -1049,7 +1049,7 @@ export function mergeOverlappingWindows(rankedWindows, { removedIds, spec } = {}
   });
 }
 
-export const DEFAULT_SEGMENTATION = "contiguous-contributor-block-v1";
+export const DEFAULT_SEGMENTATION = "human-ai-interaction";
 
 /** @param {any} spec @param {any[]} catalog @param {{segmentation?: string | {saved?: string, current?: string}, currentSegmentation?: string}} [options] */
 export function specCompatibility(spec, catalog, { segmentation, currentSegmentation } = {}) {

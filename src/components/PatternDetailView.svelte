@@ -46,6 +46,9 @@
   // let overallSemScoreSummaryData = init.overallSemScoreSummaryData;
   let patternData = featureData;
   let flag = "overall";
+  // Feature rows of the dataset the compared pattern belongs to (its sessions are looked up here).
+  let compareFeatureData = featureData;
+  // `init` is missing when this pattern's dataset has not been opened yet.
   let selectedIdDataset = init ? `${init.id}::${init.dataset}` : "";
   $: title = [
     pattern?.name,
@@ -90,6 +93,9 @@
     selectedIdDataset = selectedKey;
     const select = findPatternByKey(selectedKey);
     if (!select) return;
+    compareFeatureData =
+      searchPatternSet.find((p) => p.id === "pattern_0" && p.dataset === select.dataset)
+        ?.featuredata || [];
 
     const [selectedValue, _] = selectedKey.split("::");
 
@@ -125,7 +131,16 @@
   }
 
   $: patternSessions = pattern?.pattern || [];
-  $: hasSessionDistances = patternSessions.some((s) => Number.isFinite(s?.bestDistance));
+  $: savedThreshold = pattern?.reproducibility?.threshold ?? pattern?.threshold ?? pattern?.artifact?.threshold;
+  $: savedSessionDistances = pattern?.reproducibility?.sessionBestDistances ?? pattern?.artifact?.sessionBestDistances ?? null;
+  const sessionBestDistance = (sessionData) =>
+    Number.isFinite(sessionData?.bestDistance)
+      ? sessionData.bestDistance
+      : savedSessionDistances?.[sessionData?.sessionId];
+  $: hasSessionDistances = patternSessions.some((s) => Number.isFinite(sessionBestDistance(s)));
+
+  // The natural-language input the pattern was searched with.
+  $: specInput = pattern?.searchSpec?.userInput || "";
   let activityPage = 1;
   let activityPatternKey = "";
   $: if (activityPatternKey !== `${pattern?.dataset}::${pattern?.id}`) {
@@ -151,9 +166,12 @@
     return s?.startsWith("Others-") ? "Others" : s;
   }
 
-  $: filteredPatterns = searchPatternSet.filter(
-    (p) => p.dataset === pattern.dataset,
+  // Patterns from every dataset can be compared; this pattern's own dataset comes first.
+  $: filteredPatterns = [...searchPatternSet].sort(
+    (a, b) => Number(b.dataset === pattern.dataset) - Number(a.dataset === pattern.dataset),
   );
+  const optionLabel = (p) =>
+    normalizeName(p.name) + (p.dataset !== pattern.dataset ? ` (${p.dataset})` : "");
   $: {
     if (
       selectedIdDataset &&
@@ -162,7 +180,7 @@
       )
     ) {
       const defaultPattern =
-        filteredPatterns.find((p) => p.id === "pattern_0") ||
+        filteredPatterns.find((p) => p.id === "pattern_0" && p.dataset === pattern.dataset) ||
         filteredPatterns[0];
       if (defaultPattern) {
         const dataset = defaultPattern.dataset.startsWith("Others-")
@@ -189,10 +207,10 @@
     </div>
     <div class="pattern-stats">
       <span> {patternSessions.length} sessions</span>
-      {#if pattern?.searchSpec?.mode === "spec" || Number.isFinite(pattern?.threshold)}
+      {#if pattern?.searchSpec?.mode === "spec" || Number.isFinite(savedThreshold)}
         <span>
-          Distance threshold τ: {Number.isFinite(pattern?.threshold)
-            ? formatDistance(pattern.threshold)
+          Distance threshold τ: {Number.isFinite(savedThreshold)
+            ? formatDistance(savedThreshold)
             : "not recorded (saved without a threshold)"}
         </span>
       {/if}
@@ -218,7 +236,7 @@
         >
           {#each filteredPatterns as filteredPattern}
             <option value={`${filteredPattern.id}::${filteredPattern.dataset}`}>
-              {normalizeName(filteredPattern.name)}
+              {optionLabel(filteredPattern)}
             </option>
           {/each}
         </select>
@@ -229,6 +247,9 @@
 
   <div class="pattern-item">
     {#if pattern?.searchDetail}
+    <div class="pattern-header">
+      <h5 style="margin: 0 0 4px 0;">Dataset: {pattern?.dataset}</h5>
+    </div>
     <div class="pattern-header">
       <h5 style="margin: 0 0 4px 0;">Session: {pattern.searchDetail.sessionId?.slice(0, 4) ?? ""}</h5>
     </div>
@@ -275,7 +296,8 @@
             white-space: normal;
           "
         >
-          {$userInputStore}
+          <!-- Saved user input; falls back to the live input for patterns that have none. -->
+          {specInput || $userInputStore}
         </div>
       </div>
       <!-- <div style="margin-top: 15px; margin-left:10px; width: 40%">
@@ -405,7 +427,7 @@
         featureName={key}
         data={getFeatureValues(key, patternSessionIds)}
         {patternData}
-        {featureData}
+        featureData={compareFeatureData}
         {flag}
         {title}
       />
@@ -467,8 +489,8 @@
             </td>
             {#if hasSessionDistances}
               <td class="distance-cell">
-                {#if Number.isFinite(sessionData?.bestDistance)}
-                  d = {formatDistance(sessionData.bestDistance)}
+                {#if Number.isFinite(sessionBestDistance(sessionData))}
+                  d = {formatDistance(sessionBestDistance(sessionData))}
                 {/if}
               </td>
             {/if}

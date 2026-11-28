@@ -429,6 +429,7 @@ Rules:
 - Do not output SQL, executable code, Markdown, or explanatory prose outside the patch.
 
 The span (length, events, gaps) may be changed when the analyst asks; "segmentation configuration" means how sessions are cut into blocks.
+Only attributes and constraints have a provenance field; never add provenance to explanations, assumptions, or unresolved entries (explanations contain only target_id and text).
 Response envelope (overrides patch-only formatting): return exactly { "patch": [RFC 6902 ops], "unresolved": "" }. Use only add, remove, or replace operations. If the patch is empty, write a brief, plain-language explanation in unresolved for the user (avoid internal terms like "span bounds", "gap rules", or "unrepresentable").`;
 
 export function buildRefineInput(spec, catalog, userText) {
@@ -514,6 +515,21 @@ export function validateRefineSpec(spec, catalog, referenceLength) {
   if (!result.ok) throw new Error(`Invalid pattern spec: ${result.errors.join("; ")}`);
 }
 
+// Models sometimes copy provenance onto new explanations; the schema only allows
+// {target_id, text} there, so drop the extra field instead of failing the whole refine.
+function stripExplanationProvenance(spec) {
+  if (Array.isArray(spec?.explanations)) {
+    spec.explanations = spec.explanations.map((entry) => {
+      if (entry && typeof entry === "object" && "provenance" in entry) {
+        const { provenance, ...rest } = entry;
+        return rest;
+      }
+      return entry;
+    });
+  }
+  return spec;
+}
+
 export function resolveRefineResponse(raw, originalSpec, catalog, reference) {
   const { patch, unresolved } = JSON.parse(raw) ?? {};
   if (!Array.isArray(patch) || typeof unresolved !== "string") {
@@ -521,7 +537,8 @@ export function resolveRefineResponse(raw, originalSpec, catalog, reference) {
   }
   if (!patch.length) return { unresolved: unresolved.trim() || "No changes could be made." };
 
-  const { spec: patched } = dropConstraintOnlyAttributes(applyPatch(originalSpec, patch), catalog);
+  const rawPatched = stripExplanationProvenance(applyPatch(originalSpec, patch));
+  const { spec: patched } = dropConstraintOnlyAttributes(rawPatched, catalog);
   validateRefineSpec(patched, catalog, reference.length);
   const bound = bindAnchors(patched, reference);
   if (!bound.ok) throw new Error(`Anchor binding failed: ${bound.errors.join("; ")}`);
@@ -646,7 +663,7 @@ function evaluateResponse(raw, catalog, blockCount, refinement = null) {
     if (errors.length) return { stage: "envelope", parsed, errors: [...errors,
       ...Object.keys(parsed ?? {}).filter((key) => key !== "patch" && key !== "unresolved").map((key) => `${key}: unknown field`)] };
     if (!patch.length) return { stage: "done", parsed, result: { unresolved: unresolved.trim() || "No changes could be made." } };
-    try { document = applyPatch(refinement.original, patch); }
+    try { document = stripExplanationProvenance(applyPatch(refinement.original, patch)); }
     catch (error) { return { stage: "apply", result: { error: error.message } }; }
   }
   const { spec } = dropConstraintOnlyAttributes(structuredClone(document), catalog);
