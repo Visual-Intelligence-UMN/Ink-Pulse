@@ -77,9 +77,33 @@ export function dropConstraintOnlyAttributes(spec, catalog = loadFeatureCatalog(
   } };
 }
 
+/** @param {any} span */
+export function minimumSpanBlocks(span) {
+  const anchors = Array.isArray(span?.anchors) ? span.anchors : [];
+  const indexById = new Map(anchors.map((anchor, index) => [anchor?.id, index]));
+  const incoming = Array.from({ length: anchors.length }, () => []);
+  for (const gap of Array.isArray(span?.gaps) ? span.gaps : []) {
+    const left = indexById.get(gap?.left);
+    const right = indexById.get(gap?.right);
+    if (left !== undefined && right !== undefined && left < right && natural(gap?.min_blocks)) {
+      incoming[right].push([left, gap.min_blocks]);
+    }
+  }
+  const positions = [];
+  for (const edges of incoming) {
+    positions.push(edges.reduce((pos, [left, min]) => Math.max(pos, positions[left] + min + 1),
+      (positions.at(-1) ?? -1) + 1));
+  }
+  return (positions.at(-1) ?? -1) + 1;
+}
+
 /** @param {any} spec @param {number} n @param {boolean} allow */
 export function setNearbyLengths(spec, n, allow) {
-  const span = { ...spec.span, min_blocks: allow ? Math.max(1, n - 1) : n, max_blocks: allow ? n + 1 : n };
+  const maxBlocks = allow ? n + 1 : n;
+  const minimum = minimumSpanBlocks(spec?.span);
+  let minBlocks = allow ? Math.max(1, n - 1) : n;
+  if (minimum <= maxBlocks) minBlocks = Math.max(minBlocks, minimum);
+  const span = { ...spec.span, min_blocks: minBlocks, max_blocks: maxBlocks };
   if (!allow) return { ...spec, span };
   const locks = new Set(spec.constraints.filter(({ type, left }) => type === "source" && left.sequence === true)
     .map(({ id }) => id));
@@ -268,6 +292,13 @@ export function validateSpec(spec, { catalog, referenceLength } = {}) {
     const minimum = (positions.at(-1) ?? -1) + 1;
     if (natural(spec.span.max_blocks) && minimum > spec.span.max_blocks) {
       fail("span", `${eventSpanError} (minimum: ${minimum})`);
+    } else if (natural(spec.span.min_blocks) && spec.span.min_blocks > 0 && spec.span.min_blocks < minimum) {
+      const originalMin = spec.span.min_blocks;
+      spec.span.min_blocks = minimum;
+      const note = `Minimum span length adjusted from ${originalMin} to ${minimum} blocks to fit required events.`;
+      if (Array.isArray(spec.assumptions) && !spec.assumptions.includes(note)) {
+        spec.assumptions.push(note);
+      }
     }
   }
 

@@ -236,6 +236,10 @@
     return rows;
   })();
 
+  $: hasWholePatternFilter = (draft?.constraints ?? []).some(
+    (c) => c.type === "count" || c.type === "aggregate" || c.type === "trend",
+  );
+
   function blockCount(min, max = min) {
     return min === max ? `${min} ${min === 1 ? "block" : "blocks"}` : `${min}–${max} blocks`;
   }
@@ -506,7 +510,7 @@
         {#each draft.span.gaps as gap}
           <div class="spec-row"><div class="spec-body">
             {blockCount(gap.min_blocks, gap.max_blocks)} between {formatBlockRef({ anchor_id: gap.left }, anchorsById)} and {formatBlockRef({ anchor_id: gap.right }, anchorsById)}
-            {#if !gap.constrain_intermediate}<div class="spec-details">Blocks in between, other than the events, are not counted by the whole-pattern filters (counts, totals, trends).</div>{/if}
+            {#if !gap.constrain_intermediate && hasWholePatternFilter}<div class="spec-details">Blocks in between, other than the events, are not counted by the whole-pattern filters (counts, totals, trends).</div>{/if}
           </div></div>
         {/each}
       </div>
@@ -630,7 +634,7 @@
                   <input
                     type="number"
                     class="weight-input"
-                    aria-label="Share of the ranking score; edit to change it"
+                    aria-label={`Weight for ${group.label}`}
                     title="Share of the ranking score; edit to change it"
                     min="0"
                     max="100"
@@ -647,7 +651,7 @@
                   <input
                     type="checkbox"
                     class="weight-lock-checkbox"
-                    aria-label="Keep this weight fixed when results are marked ✓/× or other weights are edited"
+                    aria-label={`Lock weight for ${group.label}`}
                     title="Keep this weight fixed when results are marked ✓/× or other weights are edited"
                     checked={group.locked}
                     {disabled}

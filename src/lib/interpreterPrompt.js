@@ -596,7 +596,7 @@ function sameContent(before, after, errors = [], path = "", kind = "", revalidat
 function sameSpecContent(first, next, catalog, referenceLength) {
   const original = structuredClone(first.document);
   return sameContent(original, next.document, first.guardErrors, "", "spec",
-    () => validateSpec(original, { catalog, referenceLength }).errors);
+    () => validateSpec(structuredClone(original), { catalog, referenceLength }).errors);
 }
 
 function lexicalJSON(raw, clean = false) {
@@ -648,11 +648,11 @@ function evaluateResponse(raw, catalog, blockCount, refinement = null) {
     try { document = applyPatch(refinement.original, patch); }
     catch (error) { return { stage: "apply", result: { error: error.message } }; }
   }
-  const { spec } = dropConstraintOnlyAttributes(document, catalog);
+  const { spec } = dropConstraintOnlyAttributes(structuredClone(document), catalog);
   const { ok, errors } = validateSpec(spec, { catalog, referenceLength: blockCount });
   // Guard before dropping unused attributes, which could hide drift or shift validator paths.
   if (!ok) return { stage: "validate", errors, parsed, document,
-    guardErrors: document === spec ? errors : validateSpec(document, { catalog, referenceLength: blockCount }).errors };
+    guardErrors: document === spec ? errors : validateSpec(structuredClone(document), { catalog, referenceLength: blockCount }).errors };
   if (refinement) {
     const bound = bindAnchors(spec, refinement.blocks);
     if (!bound.ok) return { stage: "bind", result: { error: `Anchor binding failed: ${bound.errors.join("; ")}` } };

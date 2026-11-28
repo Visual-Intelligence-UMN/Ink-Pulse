@@ -524,8 +524,56 @@
       ? countPendingFeedbackMarks(specRankState, keptResultIds, removedResultIds)
       : 0;
 
+  function pushRankHistory(state, { appliedOnly = false } = {}) {
+    const kept = appliedOnly ? state.appliedKeptIds : state.keptIds;
+    const rejected = appliedOnly ? state.appliedRejectedIds : state.rejectedIds;
+    return [
+      ...(state.weightHistory ?? []),
+      {
+        weights: [...state.weights],
+        isFeedbackActive: Boolean(state.isFeedbackActive),
+        keptIds: new Set(kept ?? []),
+        rejectedIds: new Set(rejected ?? []),
+        appliedKeptIds: new Set(state.appliedKeptIds ?? []),
+        appliedRejectedIds: new Set(state.appliedRejectedIds ?? []),
+      },
+    ];
+  }
+
+  function popRankHistory(history) {
+    if (!Array.isArray(history) || history.length === 0) {
+      return { snapshot: null, history: [] };
+    }
+    const entry = history[history.length - 1];
+    const nextHistory = history.slice(0, -1);
+    if (Array.isArray(entry)) {
+      return {
+        snapshot: {
+          weights: [...entry],
+          isFeedbackActive: nextHistory.length > 0,
+          keptIds: new Set(),
+          rejectedIds: new Set(),
+          appliedKeptIds: new Set(),
+          appliedRejectedIds: new Set(),
+        },
+        history: nextHistory,
+      };
+    }
+    return {
+      snapshot: {
+        weights: [...entry.weights],
+        isFeedbackActive: Boolean(entry.isFeedbackActive),
+        keptIds: new Set(entry.keptIds ?? []),
+        rejectedIds: new Set(entry.rejectedIds ?? []),
+        appliedKeptIds: new Set(entry.appliedKeptIds ?? []),
+        appliedRejectedIds: new Set(entry.appliedRejectedIds ?? []),
+      },
+      history: nextHistory,
+    };
+  }
+
   function applyFeedbackUpdate(state) {
-    if (!state) return false;
+    if (!state || !state.rejectedIds?.size) return false;
     const keptDistances = getFeedbackDistances(state, state.keptIds);
     const rejectedDistances = getFeedbackDistances(state, state.rejectedIds);
     const nextWeights = updateFeedbackWeights(state.weights, keptDistances, rejectedDistances, {
@@ -535,12 +583,15 @@
     const appliedRejectedIds = new Set(state.rejectedIds);
     if (weightsEqual(state.weights, nextWeights)) {
       specRankState = { ...state, appliedKeptIds, appliedRejectedIds };
+      if (get(patternDataList).length && get(showResultCount) === 0) {
+        showResultCount.set(Math.min(15, get(patternDataList).length));
+      }
       return false;
     }
     specRankState = {
       ...state,
       weights: nextWeights,
-      weightHistory: pushWeightHistory(state.weightHistory, state.weights),
+      weightHistory: pushRankHistory(state, { appliedOnly: true }),
       isFeedbackActive: true,
       appliedKeptIds,
       appliedRejectedIds,
@@ -596,7 +647,7 @@
       specRankState = {
         ...specRankState,
         weights: nextWeights,
-        weightHistory: pushWeightHistory(specRankState.weightHistory, specRankState.weights),
+        weightHistory: pushRankHistory(specRankState),
         isFeedbackActive: true,
       };
       rerankWithFeedbackWeights(nextWeights);
@@ -630,16 +681,28 @@
 
   function handleWeightUndo() {
     if (specRankState && searchSpec?.mode === "spec" && specRankState.reference === specInterpretation?.reference) {
-      const { previous, history } = popWeightHistory(specRankState.weightHistory);
-      if (!previous) return;
-      specRankState = { ...specRankState, weights: previous, weightHistory: history };
-      rerankWithFeedbackWeights(previous);
+      const { snapshot, history } = popRankHistory(specRankState.weightHistory);
+      if (!snapshot) return;
+      keptResultIds = new Set(snapshot.keptIds);
+      removedResultIds = new Set(snapshot.rejectedIds);
+      excludedExamples = [...snapshot.rejectedIds];
+      specRankState = {
+        ...specRankState,
+        weights: snapshot.weights,
+        weightHistory: history,
+        isFeedbackActive: snapshot.isFeedbackActive,
+        keptIds: new Set(snapshot.keptIds),
+        rejectedIds: new Set(snapshot.rejectedIds),
+        appliedKeptIds: new Set(snapshot.appliedKeptIds),
+        appliedRejectedIds: new Set(snapshot.appliedRejectedIds),
+      };
+      rerankWithFeedbackWeights(snapshot.weights);
       return;
     }
     if (specWeightState && specWeightState.reference === specInterpretation?.reference) {
       const { previous, history } = popWeightHistory(specWeightState.history);
       if (!previous) return;
-      specWeightState = { ...specWeightState, weights: previous, history };
+      specWeightState = { ...specWeightState, weights: previous, history, isFeedbackActive: history.length > 0 };
     }
   }
 
@@ -679,6 +742,7 @@
       specRankState.rejectedIds.add(segmentId);
     }
     showResultCount.update((count) => count - 1);
+    if (get(showResultCount) < 0) showResultCount.set(0);
   };
 
   function resetSearchResultSnapshotState() {
@@ -844,7 +908,7 @@
     await tick();
     nameInput = "";
     colorInput = "#66ccff";
-    saveDefaultCount = Math.min(get(showResultCount), get(patternDataList).length);
+    saveDefaultCount = Math.max(0, Math.min(get(showResultCount), get(patternDataList).length));
     saveMaxCount = allSearchResults.filter((group) => !removedResultIds.has(group[0]?.segmentId)).length;
     saveIsSpec = searchSpec?.mode === "spec";
     if (saveIsSpec) {
@@ -1406,19 +1470,39 @@
     };
     showMulti = true;
     try {
-      await fetchData(sessionId, false);
+      const fetched = await fetchData(sessionId, false);
       if (navSeq !== sessionNavSeq) return;
-      const data = await waitForSessionData(sessionId);
+      const data = get(storeSessionData).get(sessionId) ?? (fetched ? await waitForSessionData(sessionId) : null);
       if (navSeq !== sessionNavSeq) return;
+      if (!data) {
+        loadedMap = { ...loadedMap, [sessionId]: true };
+        if (!get(clickSession)?.sessionId) showMulti = false;
+        return;
+      }
       sharedSelection = null;
       lastSharedSelection = null;
       // The session charts signal "loaded" only on mount. When a session is already open they stay mounted and
       // re-render with the new data, so mark the new session as loaded here.
-      const chartsMounted = Boolean(get(clickSession));
+      const prevSession = get(clickSession);
+      const prevId = prevSession?.sessionId;
+      const chartsMounted =
+        currentView !== "pattern-detail" &&
+        Boolean(
+          prevId &&
+          prevSession?.similarityData &&
+          Object.keys(barChartAttributeConfig).length > 0 &&
+          chartRefs[prevId + "-barChart"],
+        );
       clickSession.set(data);
-      if (chartsMounted) loadedMap = { ...loadedMap, [sessionId]: true };
+      if (chartsMounted || !data?.similarityData || Object.keys(barChartAttributeConfig).length === 0) {
+        loadedMap = { ...loadedMap, [sessionId]: true };
+      }
     } catch (error) {
       console.error("Failed to fetch session data:", error);
+      if (navSeq === sessionNavSeq) {
+        loadedMap = { ...loadedMap, [sessionId]: true };
+        if (!get(clickSession)?.sessionId) showMulti = false;
+      }
     }
   }
 
@@ -3361,8 +3445,10 @@
 
         return newMap;
       });
+      return true;
     } catch (error) {
       console.error("Error when reading the data file:", error);
+      return false;
     }
   };
 
@@ -4673,10 +4759,13 @@
     }
   }
 
-  function resetRefine() {
+  function resetRefine({ abortApply = true } = {}) {
     refineRequest?.abort();
-    refineApply?.abort();
-    refineRequest = refineApply = refinePreview = null;
+    if (abortApply) {
+      refineApply?.abort();
+      refineApply = null;
+    }
+    refineRequest = refinePreview = null;
     refineText = "";
     refineMessage = "";
     refineError = "";
@@ -4702,8 +4791,8 @@
     // console.log(`Total patterns: ${$searchPatternSet.length}`);
   }
 
-  function handleBackFromDetail() {
-    resetRefine();
+  function handleBackFromDetail(_event = null, { abortApply = true } = {}) {
+    resetRefine({ abortApply });
     currentView = "landing";
     selectedPatternForDetail = null;
     activePatternId = null;
@@ -4819,14 +4908,17 @@
 
       selectedPatterns = {};
       clickSession.set(session);
+      if (!session.similarityData || Object.keys(barChartAttributeConfig).length === 0) {
+        loadedMap = { ...loadedMap, [sessionId]: true };
+      }
       sharedSelection = null;
       showMulti = true;
       selectionMode = true;
       showPatternSearch = true;
-      handleBackFromDetail();
+      handleBackFromDetail(null, { abortApply: false });
       // Mount the session charts first; the line chart clears its brush when it mounts.
       await tick();
-      if (token !== catalogToken || dataset !== selectedDataset || context.number !== refineNumber) return;
+      if (request.signal.aborted || token !== catalogToken || dataset !== selectedDataset || context.number !== refineNumber) return;
 
       selection.count = blocks.length;
       selectedPatterns = { [sessionId]: selection };
@@ -4846,7 +4938,12 @@
       };
       await searchPattern(sessionId);
     } catch (error) {
-      if (isCurrentRefine(context, request)) refineError = `Could not refine pattern: ${error.message}`;
+      if (isCurrentRefine(context, request)) {
+        refineError = `Could not refine pattern: ${error.message}`;
+      } else if (!request.signal.aborted && token === catalogToken && dataset === selectedDataset && context.number === refineNumber) {
+        console.error("Apply refine failed", error);
+        alert(`Could not refine pattern: ${error.message}`);
+      }
     } finally {
       if (refineApply === request) refineApply = null;
     }
@@ -5173,7 +5270,7 @@
     if (seq !== resultCardClickSeq) return;
     if (!Array.isArray(sessionData.segments) || !sessionData.segments.length) return;
     await tick();
-    if (seq !== resultCardClickSeq) return;
+    if (seq !== resultCardClickSeq || get(clickSession)?.sessionId !== sessionData.sessionId) return;
     const nextSelection = {
       ...generateBarchartSelection(sessionData, "progress"),
       ...generateBarchartSelection(sessionData, "time"),
@@ -5307,7 +5404,7 @@
           spec: detail.draft,
           attributes: nextAttrs,
           weights: nextWeights,
-          weightHistory: pushWeightHistory(state.weightHistory, state.weights),
+          weightHistory: pushRankHistory(state),
           isFeedbackActive: false,
           distances: new Map(finalScore),
           prioritiesSignature: prioritySignature(detail.draft.attributes),
@@ -6384,16 +6481,16 @@
                     >
                       <span>Search Results</span>
                       <span style="font-size: 12px; color: #666;">
-                        Showing {Math.min(
+                        Showing {Math.max(0, Math.min(
                           $showResultCount,
                           $patternDataList.length,
-                        )} of {displayedResultCount(searchSpec, allSearchResults, removedResultIds)} results
+                        ))} of {Math.max(0, displayedResultCount(searchSpec, allSearchResults, removedResultIds))} results
                         {#if loadedResultCount < allSearchResults.length}
                           (Loaded {isVariableSpecSearch(searchSpec) ? $patternDataList.length : loadedResultCount})
                         {/if}
                       </span>
                     </div>
-                    {#if searchSpec?.mode === "spec" && specRankState && pendingFeedbackMarks > 0}
+                    {#if searchSpec?.mode === "spec" && specRankState && pendingFeedbackMarks > 0 && specRankState.rejectedIds.size > 0}
                       <div style="display: flex; justify-content: flex-end; margin: 6px 0;">
                         <button
                           type="button"
@@ -6433,7 +6530,7 @@
                               <button
                                 type="button"
                                 class="close-button"
-                                title={searchSpec?.mode === "spec" ? "Reject (exclude and update weights)" : "Remove result"}
+                                title={searchSpec?.mode === "spec" ? "Reject (exclude; click Update ranking to apply)" : "Remove result"}
                                 aria-label="Reject result"
                                 disabled={searchSpec?.mode === "spec" && isRankingBusy}
                                 on:click|stopPropagation={() => removepattern(sessionData.segmentId)}
@@ -6533,14 +6630,16 @@
                       <div
                         style="display: flex; justify-content: center; margin-top: 10px;"
                       >
-                        <button
-                          class="search-pattern-button"
-                          style="margin-right: 10px;"
-                          disabled={isRankingBusy}
-                          on:click={openSavePanel}
-                        >
-                          Save NOW Pattern
-                        </button>
+                        {#if $patternDataList.length > 0}
+                          <button
+                            class="search-pattern-button"
+                            style="margin-right: 10px;"
+                            disabled={isRankingBusy}
+                            on:click={openSavePanel}
+                          >
+                            Save NOW Pattern
+                          </button>
+                        {/if}
 
                         <button
                           class="search-pattern-button"
@@ -6550,7 +6649,7 @@
                           {isLoadingMore ? "Loading..." : "More Results"}
                         </button>
                       </div>
-                    {:else}
+                    {:else if $patternDataList.length > 0}
                       <div style="text-align: center;">
                         <button
                           class="search-pattern-button"
@@ -6969,7 +7068,7 @@
         </div>
 
         {#if showMulti}
-          {#if $clickSession}
+          {#if $clickSession?.sessionId}
             <div style="margin-top: 50px; margin-bottom: 0px;">
               {#if !loadedMap[$clickSession.sessionId]}
                 <SkeletonLoading />
