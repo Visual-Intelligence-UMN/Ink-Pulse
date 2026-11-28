@@ -1,5 +1,5 @@
 <script>
-  import { createEventDispatcher } from "svelte";
+  import { createEventDispatcher, tick } from "svelte";
   import { confirmRatio } from "../lib/specSearch.js";
   import { specWeights } from "../lib/ranking.js";
   import { setNearbyLengths } from "../lib/patternSpec.js";
@@ -299,12 +299,18 @@
 
   function handleManualWeightInput(group, event) {
     if (disabled || group.locked) return;
-    const val = Number(event.currentTarget.value);
-    if (!Number.isFinite(val) || val < 0) {
-      event.currentTarget.value = Number(group.weight.toFixed(2));
+    const input = event.currentTarget;
+    const raw = input.value.trim();
+    const pct = Number(raw);
+    if (raw === "" || !Number.isFinite(pct) || pct < 0 || pct > 100) {
+      input.value = String(group.weightPct);
       return;
     }
-    dispatch("weightEdit", { indices: group.indices, value: val });
+    dispatch("weightEdit", { indices: group.indices, value: pct / 100 });
+    tick().then(() => {
+      const updated = rankingGroups.find((g) => g.key === group.key);
+      if (updated) input.value = String(updated.weightPct);
+    });
   }
 
   export let exp_result = {
@@ -617,36 +623,45 @@
               {group.label}
             </span>
             <div class="rank-meta">
-              <span class="weight-pct">{group.weightPct}%</span>
-              <input
-                type="number"
-                class="weight-input"
-                aria-label={`Weight for ${group.label}`}
-                title="Edit weight (0 to 1)"
-                min="0"
-                max="1"
-                step="0.05"
-                disabled={disabled || group.locked}
-                value={Number(group.weight.toFixed(2))}
-                on:change={(e) => handleManualWeightInput(group, e)}
-              />
-              <label class="weight-lock-label" title={group.locked ? "Unlock weight" : "Lock weight"}>
-                <input
-                  type="checkbox"
-                  class="weight-lock-checkbox"
-                  aria-label={`Lock weight for ${group.label}`}
-                  checked={group.locked}
-                  {disabled}
-                  on:change={(e) => dispatch("weightLock", { indices: group.indices, locked: e.currentTarget.checked })}
-                />
-                <svg class="lock-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-                  {#if group.locked}
-                    <path fill="currentColor" d="M4.5 7V5a3.5 3.5 0 1 1 7 0v2h.5A1.5 1.5 0 0 1 13.5 8.5v5A1.5 1.5 0 0 1 12 15H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 7h.5Zm1.5 0h4V5a2 2 0 1 0-4 0v2Z"/>
-                  {:else}
-                    <path fill="currentColor" d="M10.5 5a2 2 0 0 0-4 0v2H12a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 12 15H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 7h1V5a3.5 3.5 0 0 1 6.9-.8l-1.4.35A2 2 0 0 0 10.5 5Z"/>
-                  {/if}
-                </svg>
-              </label>
+              {#if rankingGroups.length === 1}
+                <span class="weight-pct">{group.weightPct}%</span>
+              {:else}
+                <span class="weight-pct">
+                  <input
+                    type="number"
+                    class="weight-input"
+                    aria-label="Share of the ranking score; edit to change it"
+                    title="Share of the ranking score; edit to change it"
+                    min="0"
+                    max="100"
+                    step="1"
+                    disabled={disabled || group.locked}
+                    value={group.weightPct}
+                    on:change={(e) => handleManualWeightInput(group, e)}
+                  />%
+                </span>
+                <label
+                  class="weight-lock-label"
+                  title="Keep this weight fixed when results are marked ✓/× or other weights are edited"
+                >
+                  <input
+                    type="checkbox"
+                    class="weight-lock-checkbox"
+                    aria-label="Keep this weight fixed when results are marked ✓/× or other weights are edited"
+                    title="Keep this weight fixed when results are marked ✓/× or other weights are edited"
+                    checked={group.locked}
+                    {disabled}
+                    on:change={(e) => dispatch("weightLock", { indices: group.indices, locked: e.currentTarget.checked })}
+                  />
+                  <svg class="lock-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                    {#if group.locked}
+                      <path fill="currentColor" d="M4.5 7V5a3.5 3.5 0 1 1 7 0v2h.5A1.5 1.5 0 0 1 13.5 8.5v5A1.5 1.5 0 0 1 12 15H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 7h.5Zm1.5 0h4V5a2 2 0 1 0-4 0v2Z"/>
+                    {:else}
+                      <path fill="currentColor" d="M10.5 5a2 2 0 0 0-4 0v2H12a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 12 15H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 7h1V5a3.5 3.5 0 0 1 6.9-.8l-1.4.35A2 2 0 0 0 10.5 5Z"/>
+                    {/if}
+                  </svg>
+                </label>
+              {/if}
             </div>
             {#if !ranking.isFallback}
               <div class="priority-segment" role="group" aria-label={`Priority for ${group.label}`}>
@@ -981,20 +996,30 @@
   }
 
   .weight-pct {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
     font-size: 12px;
     font-weight: 600;
     color: #334155;
   }
 
   .weight-input {
-    width: 48px;
-    font-size: 11px;
+    width: 50px;
+    font-size: 12px;
+    font-weight: 600;
     padding: 1px 4px;
     border: 1px solid #cbd5e1;
     border-radius: 4px;
     color: #334155;
     background: #ffffff;
     font-family: inherit;
+    text-align: right;
+  }
+
+  .weight-input:focus {
+    border-color: #137a7f;
+    outline: none;
   }
 
   .weight-input:disabled {

@@ -35,6 +35,8 @@
   export let isTest = false;
   export let featureCatalog;
   export let getCatalogToken;
+  export let xAxisField = "progress";
+  export let yAxisField = "semantic_change";
 
   // simple encryption function based on device fingerprint
   function encryptKey(key) {
@@ -485,7 +487,10 @@
           userInput,
           catalogBlocks,
           catalog,
-          { sessionContext },
+          {
+            sessionContext,
+            selectionView: { x_axis: xAxisField, y_axis: yAxisField },
+          },
         );
         const key = apiKey, requestProvider = provider;
         const send = (prompt, payload) => sendChat(prompt, payload, key, undefined, requestProvider);

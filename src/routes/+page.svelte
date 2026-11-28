@@ -455,6 +455,8 @@
     const state = specRankState;
     if (!state || searchSpec?.mode !== "spec") return;
     const seq = specRerankRunner.nextSeq();
+    const panel = typeof document !== "undefined" ? document.querySelector(".pattern-panel-content") : null;
+    const savedScrollTop = panel ? panel.scrollTop : null;
     isReranking = true;
     isLoadingMore = false;
     try {
@@ -482,6 +484,12 @@
         showResultCount.set(Math.min(15, fullData.length));
       }
       await patternDataLoad(fullData, Math.max(30, get(showResultCount)), seq);
+      if (panel && savedScrollTop !== null && specRerankRunner.isCurrent(seq)) {
+        await tick();
+        if (specRerankRunner.isCurrent(seq)) {
+          panel.scrollTop = savedScrollTop;
+        }
+      }
     } finally {
       if (specRerankRunner.isCurrent(seq)) {
         isReranking = false;
@@ -489,19 +497,56 @@
     }
   }
 
+  function weightsEqual(a, b, eps = 1e-12) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!Number.isFinite(a[i]) || !Number.isFinite(b[i]) || Math.abs(a[i] - b[i]) > eps) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // keptIds and removedIds are passed only so the reactive count below re-runs when marks change.
+  function countPendingFeedbackMarks(state, keptIds, removedIds) {
+    if (!state) return 0;
+    const appliedKept = state.appliedKeptIds ?? new Set();
+    const appliedRejected = state.appliedRejectedIds ?? new Set();
+    const changed = new Set();
+    for (const id of state.keptIds) if (!appliedKept.has(id)) changed.add(id);
+    for (const id of appliedKept) if (!state.keptIds.has(id)) changed.add(id);
+    for (const id of state.rejectedIds) if (!appliedRejected.has(id)) changed.add(id);
+    return changed.size;
+  }
+
+  $: pendingFeedbackMarks =
+    searchSpec?.mode === "spec" && specRankState
+      ? countPendingFeedbackMarks(specRankState, keptResultIds, removedResultIds)
+      : 0;
+
   function applyFeedbackUpdate(state) {
+    if (!state) return false;
     const keptDistances = getFeedbackDistances(state, state.keptIds);
     const rejectedDistances = getFeedbackDistances(state, state.rejectedIds);
     const nextWeights = updateFeedbackWeights(state.weights, keptDistances, rejectedDistances, {
       locked: state.locked,
     });
+    const appliedKeptIds = new Set(state.keptIds);
+    const appliedRejectedIds = new Set(state.rejectedIds);
+    if (weightsEqual(state.weights, nextWeights)) {
+      specRankState = { ...state, appliedKeptIds, appliedRejectedIds };
+      return false;
+    }
     specRankState = {
       ...state,
       weights: nextWeights,
       weightHistory: pushWeightHistory(state.weightHistory, state.weights),
       isFeedbackActive: true,
+      appliedKeptIds,
+      appliedRejectedIds,
     };
     rerankWithFeedbackWeights(nextWeights);
+    return true;
   }
 
   function toggleKeepPattern(segmentId) {
@@ -515,9 +560,6 @@
       specRankState.keptIds.add(segmentId);
     }
     keptResultIds = nextKept;
-    if (specRankState.rejectedIds.size > 0) {
-      applyFeedbackUpdate(specRankState);
-    }
   }
 
   function ensurePreSearchWeightState() {
@@ -627,7 +669,6 @@
     linePreviewImageBySegmentId = nextLineImages;
     searchResultBarContainersBySegmentId = nextBarContainers;
     searchResultLineContainersBySegmentId = nextLineContainers;
-    showResultCount.update((count) => count - 1);
     if (searchSpec?.mode === "spec" && specRankState) {
       if (keptResultIds.has(segmentId)) {
         const nextKept = new Set(keptResultIds);
@@ -636,8 +677,8 @@
         specRankState.keptIds.delete(segmentId);
       }
       specRankState.rejectedIds.add(segmentId);
-      applyFeedbackUpdate(specRankState);
     }
+    showResultCount.update((count) => count - 1);
   };
 
   function resetSearchResultSnapshotState() {
@@ -1371,7 +1412,11 @@
       if (navSeq !== sessionNavSeq) return;
       sharedSelection = null;
       lastSharedSelection = null;
+      // The session charts signal "loaded" only on mount. When a session is already open they stay mounted and
+      // re-render with the new data, so mark the new session as loaded here.
+      const chartsMounted = Boolean(get(clickSession));
       clickSession.set(data);
+      if (chartsMounted) loadedMap = { ...loadedMap, [sessionId]: true };
     } catch (error) {
       console.error("Failed to fetch session data:", error);
     }
@@ -6163,6 +6208,8 @@
                                 {pattern}
                                 {featureCatalog}
                                 {getCatalogToken}
+                                xAxisField={barChartXAxis}
+                                yAxisField={barChartYAxis}
                                 on:parsedFilters={handleInterpreterFilters}
                                 on:display={handleInterpreterDisplay}
                                 on:specState={handleSpecState}
@@ -6330,7 +6377,8 @@
                     <!-- </div> -->
                   <!-- {/if} -->
                   {#if isSearch == 2 && ($patternDataList.length > 0 ||
-                    (isVariableSpecSearch(searchSpec) && loadedResultCount < allSearchResults.length))}
+                    (isVariableSpecSearch(searchSpec) && loadedResultCount < allSearchResults.length) ||
+                    pendingFeedbackMarks > 0)}
                     <div
                       style="display: flex; justify-content: space-between; align-items: center;"
                     >
@@ -6345,6 +6393,18 @@
                         {/if}
                       </span>
                     </div>
+                    {#if searchSpec?.mode === "spec" && specRankState && pendingFeedbackMarks > 0}
+                      <div style="display: flex; justify-content: flex-end; margin: 6px 0;">
+                        <button
+                          type="button"
+                          class="search-pattern-button"
+                          disabled={isRankingBusy}
+                          on:click={() => applyFeedbackUpdate(specRankState)}
+                        >
+                          Update ranking ({pendingFeedbackMarks} {pendingFeedbackMarks === 1 ? "mark" : "marks"})
+                        </button>
+                      </div>
+                    {/if}
                     {#each $patternDataList as sessionData, index (sessionData.segmentId)}
                       {#if index < $showResultCount}
                         <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->

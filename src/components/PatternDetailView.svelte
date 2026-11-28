@@ -189,9 +189,11 @@
     </div>
     <div class="pattern-stats">
       <span> {patternSessions.length} sessions</span>
-      {#if Number.isFinite(pattern?.threshold)}
-        <span>τ = {formatDistance(pattern.threshold)}</span>
-      {/if}
+      <span>
+        Distance threshold τ: {Number.isFinite(pattern?.threshold)
+          ? formatDistance(pattern.threshold)
+          : "not recorded (saved without a threshold)"}
+      </span>
       <span
         >📅 Created: {pattern?.metadata?.createdAt
           ? new Date(pattern.metadata.createdAt).toLocaleDateString()

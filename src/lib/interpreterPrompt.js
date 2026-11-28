@@ -181,6 +181,7 @@ export const CONSTRAINT_FORMS_GUIDE = {
     "If an ambiguous term could map to multiple features or contradicts the reference, place it in unresolved rather than guessing a hard constraint.",
     "Provenance is one of: 'user-description', 'reference-example', 'system-default', 'analyst-confirmed'.",
     "Features with role 'constraint-only' (such as 'source') cannot appear in attributes, except the source turn-taking order: {feature_id: 'source', scope: {window: true}, expected: {sequence: true}}.",
+    "selection_view gives the chart axes the analyst saw when selecting. If the description says something increases or decreases without naming a feature, read it as the y-axis feature along the x-axis; if still unclear, list it in unresolved.",
   ],
   forms: {
     source_block: {
@@ -369,6 +370,21 @@ function serializeReferenceBlock(block, index, sessionContext) {
   return out;
 }
 
+const AXIS_FEATURE_IDS = {
+  progress: "progress",
+  semantic_change: "semantic_change",
+  residual_vector_norm: "semantic_change",
+  time: "time",
+};
+
+function normalizeSelectionView(selectionView) {
+  if (!selectionView || typeof selectionView !== "object") return null;
+  const mapAxis = (axis) => (typeof axis === "string" && axis.trim() ? (AXIS_FEATURE_IDS[axis] ?? axis.trim()) : null);
+  const x_axis = mapAxis(selectionView.x_axis ?? selectionView.xAxis);
+  const y_axis = mapAxis(selectionView.y_axis ?? selectionView.yAxis);
+  return x_axis || y_axis ? { ...(x_axis ? { x_axis } : {}), ...(y_axis ? { y_axis } : {}) } : null;
+}
+
 // Builds the 4 App. B.1 inputs for the spec interpreter.
 export function buildInterpreterInput(
   description,
@@ -379,8 +395,10 @@ export function buildInterpreterInput(
   const blocks = Array.isArray(referenceBlocks) ? referenceBlocks : [];
   const n = blocks.length;
   const sessionContext = options?.sessionContext ?? {};
+  const selectionView = normalizeSelectionView(options?.selectionView ?? options?.selection_view);
   return {
     description,
+    ...(selectionView ? { selection_view: selectionView } : {}),
     reference_episode: {
       length: n,
       blocks: blocks.map((block, index) => serializeReferenceBlock(block, index, sessionContext)),
