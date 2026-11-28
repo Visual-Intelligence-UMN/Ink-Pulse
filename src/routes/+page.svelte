@@ -54,7 +54,7 @@
   import ColorSettingsPanel from "../components/ColorSettingsPanel.svelte";
   import ExplanationList from "../components/explanationList.svelte";
   import { convertChartBlocksToCatalogBlocks, DEFAULT_FEATURE_CATALOG_CSV, hashPrompt, loadFeatureCatalog } from "$lib/interpreterPrompt.js";
-  import { bindAnchors, buildSegmentTable, dropConstraintOnlyAttributes, estimateSpecSearchCost, mergeOverlappingWindows, runSpecSql, specSearchValidationMessage } from "$lib/patternSpec.js";
+  import { bindAnchors, buildSegmentTable, dropConstraintOnlyAttributes, estimateSpecSearchCost, mergeOverlappingWindows, requiredTurnOrder, runSpecSql, specSearchValidationMessage } from "$lib/patternSpec.js";
   import { loadApiKey, loadProvider, sendChat } from "$lib/chat.js";
   import {
     REFINE_SYSTEM_PROMPT,
@@ -2003,7 +2003,8 @@
           if (useDB || datasetInfo.source === "upload") specSegmentTable = table;
         }
         let rows;
-        try { rows = runSpecSql(table.db, spec, catalog, { anchorOffsets: true, rowNumbers: true }); }
+        try { rows = runSpecSql(table.db, spec, catalog, { anchorOffsets: true, rowNumbers: true,
+          turns: requiredTurnOrder(spec, reference) }); }
         finally { if (table !== specSegmentTable) table.db.close(); }
         for (const { sessionId, start, len, anchorOffsets, rowNumber } of rows) {
           const { blocks: session, sessionSpan } = specSessions[rowNumber - 1];

@@ -419,6 +419,29 @@ function blockValue(block, id) {
   return finite(value) ? value : undefined;
 }
 
+// Merge consecutive blocks by the same writer: user, user, api -> user, api. Missing writer -> null.
+export function turnOrder(blocks) {
+  const turns = [];
+  for (const block of blocks) {
+    const value = blockValue(block, "source");
+    if (value === undefined) return null;
+    if (value !== turns.at(-1)) turns.push(value);
+  }
+  return turns;
+}
+
+// Peilin 2026-11-28: when nearby lengths are allowed and the rules involve the writer, an extra block must be
+// written by the same side as its neighbour, i.e. the merged turn order must equal the selection's.
+export function requiredTurnOrder(spec, referenceBlocks) {
+  if (!spec || spec.span.min_blocks === spec.span.max_blocks) return null;
+  const isSource = (predicate) => predicate?.feature_id === "source";
+  const involvesWriter = spec.span.anchors.some(({ predicate }) => isSource(predicate)) ||
+    spec.constraints.some(({ type, feature_id, left }) => type === "source" || feature_id === "source" ||
+      isSource(left?.predicate)) ||
+    spec.attributes.some(({ feature_id }) => feature_id === "source");
+  return involvesWriter ? turnOrder(referenceBlocks ?? []) : null;
+}
+
 function compare(left, operator, right) {
   if (source(left) && source(right)) return operator === "=" && left === right;
   if (!finite(left) || !finite(right)) return false;
@@ -530,13 +553,15 @@ function sessionPosition(block, id, bounds) {
 // Evaluate the hard part of a validated, bound spec. The caller supplies the same catalog
 // used to validate it and whole-session {start, end} for any used position axis.
 /** @param {any} spec @param {any[]} windowBlocks
- * @param {{catalog?: object[], time?: {start: number, end: number}, progress?: {start: number, end: number}}} [sessionContext]
+ * @param {{catalog?: object[], time?: {start: number, end: number}, progress?: {start: number, end: number}, turns?: string[] | null}} [sessionContext]
  */
 export function evaluateSpec(spec, windowBlocks, sessionContext = {}) {
   const failed = [];
   const skipped = [];
   if (!Array.isArray(windowBlocks) || windowBlocks.length < spec.span.min_blocks ||
       windowBlocks.length > spec.span.max_blocks) return { pass: false, failed, anchors: {}, skipped };
+  const { turns } = sessionContext;
+  if (turns && turnOrder(windowBlocks)?.join() !== turns.join()) return { pass: false, failed: ["turn-order"], anchors: {}, skipped };
 
   const { catalog } = sessionContext;
   const { offsets, failed: anchorFailure } = findAnchors(spec, windowBlocks, catalog);
@@ -667,7 +692,7 @@ const sqlDifferences = {
 };
 
 /** Compile a validated, bound spec. Numbered placeholders can be reused in subqueries. */
-export function compileSpecSql(spec, catalog, { anchorOffsets = false, rowNumbers = false } = {}) {
+export function compileSpecSql(spec, catalog, { anchorOffsets = false, rowNumbers = false, turns = null } = {}) {
   const params = [];
   const bind = (value) => `?${params.push(value)}`;
   const { min_blocks, max_blocks, anchors, gaps } = spec.span;
@@ -810,6 +835,13 @@ export function compileSpecSql(spec, catalog, { anchorOffsets = false, rowNumber
     return skipped.length || selector.source !== undefined ? ordered : exactIntegerReduction(feature, expr, mode, ordered);
   }
 
+  if (turns?.length) {
+    // Two writers alternate, so the first writer plus the number of writer changes fixes the merged order.
+    predicates.push(`(SELECT b.source FROM blocks b WHERE b.sid=w.sid AND b.idx=w.start)=${bind(turns[0])}
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE ${blockRange} AND (b.source IS NULL OR b.source NOT IN ('user','api')))
+      AND (SELECT COUNT(*) FROM blocks b JOIN blocks p ON p.sid=b.sid AND p.idx=b.idx-1
+        WHERE b.sid=w.sid AND b.idx>w.start AND b.idx<w.start+w.len AND b.source IS NOT p.source)=${bind(turns.length - 1)}`);
+  }
   const positionAxes = new Set();
   for (const { type, feature_id: id, left, operator, right } of spec.constraints) {
     let lhs, rhs;
