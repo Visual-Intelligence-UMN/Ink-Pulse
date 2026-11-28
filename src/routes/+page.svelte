@@ -54,7 +54,7 @@
   import ColorSettingsPanel from "../components/ColorSettingsPanel.svelte";
   import ExplanationList from "../components/explanationList.svelte";
   import { convertChartBlocksToCatalogBlocks, DEFAULT_FEATURE_CATALOG_CSV, hashPrompt, loadFeatureCatalog } from "$lib/interpreterPrompt.js";
-  import { bindAnchors, buildSegmentTable, dropConstraintOnlyAttributes, estimateSpecSearchCost, mergeOverlappingWindows, runSpecSql } from "$lib/patternSpec.js";
+  import { bindAnchors, buildSegmentTable, dropConstraintOnlyAttributes, estimateSpecSearchCost, mergeOverlappingWindows, runSpecSql, specSearchValidationMessage } from "$lib/patternSpec.js";
   import { loadApiKey, loadProvider, sendChat } from "$lib/chat.js";
   import {
     REFINE_SYSTEM_PROMPT,
@@ -1773,6 +1773,17 @@
     const token = catalogToken;
     const catalog = featureCatalog;
     if (mode === "spec" && (!token || interpretation.catalogToken !== token)) return;
+    const count = sessionData.count || Math.max(1, sessionData.data?.length || 1);
+    let specRecord = null;
+    if (mode === "spec") {
+      try {
+        specRecord = makeSpecSearchRecord(interpretation, count, catalog);
+      } catch (error) {
+        console.error("Search failed", error);
+        alert(specSearchValidationMessage(error, interpretation.draft.span, count));
+        return;
+      }
+    }
     specRankState = null;
     lastSearchedFilterSig = null;
     const seq = specRerankRunner.nextSeq();
@@ -1783,8 +1794,6 @@
     allSearchResults = []; // Reset search results
     removedResultIds = new Set();
     loadedResultCount = 0;
-    const count =
-      sessionData.count || Math.max(1, sessionData.data?.length || 1);
 
     // Get chartData from clickSession or sessionData
     const currentSession = get(clickSession);
@@ -1833,7 +1842,6 @@
       return;
     }
     try {
-      const specRecord = mode === "spec" ? makeSpecSearchRecord(interpretation, count, catalog) : null;
       searchSpec = specRecord ?? { mode: "manual" }; // manual settings are in searchDetail.flag
       const spec = specRecord?.spec;
       const searchedFilterSig = spec ? filterSignature(interpretation) : null;
@@ -4802,7 +4810,8 @@
     isLoadingMore = false;
     try {
       await specRerankRunner.run(detail.draft, state, async (finalScore) => {
-        if (specRankState !== state || state.filterSig !== filterSignature(specInterpretation)) return;
+        if (specRankState !== state || state.reference !== specInterpretation?.reference ||
+            state.filterSig !== filterSignature(specInterpretation)) return;
         const variable = isVariableSpecSearch(searchSpec);
         const fullData = variable
           ? mergeOverlappingWindows(finalScore.map(([id]) => state.metadata.get(id)), {
@@ -4835,8 +4844,12 @@
   function handleSpecState({ detail }) {
     if (!specEnabled || !catalogToken || detail.catalogToken !== catalogToken ||
         !Object.values(selectedPatterns).some((pattern) => pattern.data === detail.reference)) return;
-    const prevDraft = specInterpretation?.draft ?? null;
     const prevFilterSig = filterSignature(specInterpretation);
+    // A length edit also needs a comparison point before the first search.
+    if (detail.editedLengths && prevFilterSig && specInterpretation.reference === detail.reference &&
+        lastSearchedFilterSig?.reference !== detail.reference) {
+      lastSearchedFilterSig = { reference: detail.reference, sig: prevFilterSig };
+    }
     specInterpretation = detail;
     if (detail.pending) lastSearchedFilterSig = null;
     if (detail.pending) {
@@ -4847,16 +4860,13 @@
       }
       return;
     }
-    if (prevFilterSig && prevFilterSig !== filterSignature(detail)) {
-      specRankState = null;
-    }
     if (
       specRankState &&
       specRankState.reference === detail.reference &&
       specRankState.filterSig === filterSignature(detail) &&
       searchSpec?.mode === "spec" &&
       isSearch === 2 &&
-      shouldRerankSpec(prevDraft, detail.draft, specRankState)
+      shouldRerankSpec(null, detail.draft, specRankState)
     ) {
       rerankSpecResults(detail);
     }

@@ -11,7 +11,7 @@ import { loadFeatureCatalog } from "./interpreterPrompt.js";
 // Anchor.offset? is stored after binding. Gap objects use Fig. 11 fields as written.
 // Attribute.scope = BlockRef | {window: true, source?: Source}.
 // Attribute.expected = {value: Num | Source} | {operator: NumericOp, value: Num | Source}
-//                    | {trend: "increasing" | "decreasing"}.
+//                    | {trend: "increasing" | "decreasing"} | {sequence: true} (window source order only).
 // Constraint left / right by type:
 //   source:           BlockRef / {value: Source}
 //                     or {sequence: true} / {reference: true, sources?: Source[]}.
@@ -45,10 +45,26 @@ const finite = Number.isFinite;
 const natural = (value) => Number.isSafeInteger(value) && value >= 0;
 const featureEntry = (catalog, id) => Array.isArray(catalog) ? catalog.find((entry) => entry?.id === id) : undefined;
 
+const eventSpanError = "the events and the blocks required between them need more than max_blocks blocks";
+
+export function specSearchValidationMessage(error, span, referenceLength) {
+  const match = typeof error?.message === "string" && error.message.match(new RegExp(String.raw`span: ${eventSpanError} \(minimum: (\d+)\)`));
+  if (!match) return "Pattern search failed. Please check the console for details.";
+  const n = Number(match[1]);
+  const hint = span.min_blocks === span.max_blocks && n <= referenceLength + 1
+    ? " Turn on Allow nearby lengths." : " Choose a longer selection.";
+  return `These events and the blocks between them need at least ${n} blocks.${hint}`;
+}
+
+const trueFlag = (value, key) => record(value) && owns(value, key) && value[key] === true && Object.keys(value).length === 1;
+export const isSourceOrderAttribute = (attr) => attr?.feature_id === "source" &&
+  trueFlag(attr.scope, "window") && trueFlag(attr.expected, "sequence");
+
 /** @param {any} spec @param {any[]} [catalog] */
 export function dropConstraintOnlyAttributes(spec, catalog = loadFeatureCatalog(undefined).catalog) {
   const labels = new Map(catalog.filter(({ role }) => role === "constraint-only").map(({ id, label }) => [id, label]));
-  const dropped = Array.isArray(spec?.attributes) ? spec.attributes.filter((attr) => labels.has(attr?.feature_id)) : [];
+  const dropped = Array.isArray(spec?.attributes)
+    ? spec.attributes.filter((attr) => labels.has(attr?.feature_id) && !isSourceOrderAttribute(attr)) : [];
   if (!dropped.length) return { spec, dropped };
   const ids = new Set(dropped.map(({ id }) => id));
   const notes = [...new Set(dropped.map(({ feature_id }) => `${labels.get(feature_id)} is used only as a filter.`))];
@@ -59,6 +75,27 @@ export function dropConstraintOnlyAttributes(spec, catalog = loadFeatureCatalog(
     assumptions: Array.isArray(spec.assumptions)
       ? [...spec.assumptions, ...notes.filter((note) => !spec.assumptions.includes(note))] : spec.assumptions,
   } };
+}
+
+/** @param {any} spec @param {number} n @param {boolean} allow */
+export function setNearbyLengths(spec, n, allow) {
+  const span = { ...spec.span, min_blocks: allow ? Math.max(1, n - 1) : n, max_blocks: allow ? n + 1 : n };
+  if (!allow) return { ...spec, span };
+  const locks = new Set(spec.constraints.filter(({ type, left }) => type === "source" && left.sequence === true)
+    .map(({ id }) => id));
+  if (!locks.size) return { ...spec, span };
+  const attributes = [...spec.attributes];
+  if (!attributes.some(isSourceOrderAttribute)) {
+    const ids = new Set([...spec.span.anchors, ...spec.constraints, ...attributes].map(({ id }) => id));
+    let id = "source_order";
+    for (let i = 2; ids.has(id); i++) id = `source_order_${i}`;
+    attributes.push({ id, feature_id: "source", scope: { window: true }, expected: { sequence: true },
+      priority: "secondary", provenance: "analyst-confirmed" });
+  }
+  return { ...spec, span, attributes,
+    constraints: spec.constraints.filter(({ id }) => !locks.has(id)),
+    explanations: spec.explanations.filter(({ target_id }) => !locks.has(target_id)),
+  };
 }
 
 // Check once before binding/evaluation. Errors are annotated with the JSON field path.
@@ -228,17 +265,25 @@ export function validateSpec(spec, { catalog, referenceLength } = {}) {
     const positions = [];
     for (const edges of incoming) positions.push(edges.reduce((pos, [left, min]) => Math.max(pos, positions[left] + min + 1),
       (positions.at(-1) ?? -1) + 1));
-    if (natural(spec.span.max_blocks) && (positions.at(-1) ?? -1) + 1 > spec.span.max_blocks) {
-      fail("span", "the events and the blocks required between them need more than max_blocks blocks");
+    const minimum = (positions.at(-1) ?? -1) + 1;
+    if (natural(spec.span.max_blocks) && minimum > spec.span.max_blocks) {
+      fail("span", `${eventSpanError} (minimum: ${minimum})`);
     }
   }
 
   list(spec.attributes, "attributes", (entry, path) => {
     if (!shape(entry, path, ["id", "feature_id", "scope", "expected", "priority", "provenance"])) return;
     if (unique(entry.id, `${path}.id`)) targets.add(entry.id);
-    const valueType = feature(entry.feature_id, `${path}.feature_id`, { attribute: true })?.value_type;
+    const sourceOrder = isSourceOrderAttribute(entry);
+    const valueType = feature(entry.feature_id, `${path}.feature_id`, {
+      attribute: !sourceOrder, valueType: sourceOrder ? "source" : undefined,
+    })?.value_type;
     if (!provenance.includes(entry.provenance)) fail(`${path}.provenance`, "invalid provenance");
     if (!["primary", "secondary"].includes(entry.priority)) fail(`${path}.priority`, "expected primary or secondary");
+    if (entry.feature_id === "source") {
+      if (!sourceOrder) fail(`${path}.expected`, "source ranking requires scope {window: true} and expected {sequence: true}");
+      return;
+    }
     const { scope, expected } = entry;
     if (record(scope) && owns(scope, "window")) {
       shape(scope, `${path}.scope`, ["window"], ["source"]);

@@ -2,6 +2,7 @@
   import { createEventDispatcher } from "svelte";
   import { confirmRatio } from "../lib/specSearch.js";
   import { specWeights } from "../lib/ranking.js";
+  import { setNearbyLengths } from "../lib/patternSpec.js";
 
   /** @type {any} */
   export let interpretation = null;
@@ -27,8 +28,13 @@
   }
   $: if (!draft) customRatioId = null;
 
-  function update(nextDraft, nextPendingIds = interpretation.pendingIds) {
-    dispatch("specState", { ...interpretation, draft: nextDraft, pendingIds: nextPendingIds });
+  function update(nextDraft, nextPendingIds = interpretation.pendingIds, editedLengths = false) {
+    dispatch("specState", { ...interpretation, draft: nextDraft, pendingIds: nextPendingIds, editedLengths });
+  }
+
+  function changeLengths(event) {
+    if (disabled) return;
+    update(setNearbyLengths(draft, interpretation.reference.length, event.currentTarget.checked), pendingIds, true);
   }
 
   function removeConstraints(ids) {
@@ -240,9 +246,9 @@
     const grouped = new Map();
     attributes.forEach((attr) => {
       const feature = attr.feature_id;
-      const suffix = rankingSuffix(attr);
+      const suffix = feature === "source" ? "" : rankingSuffix(attr);
       const key = `${feature}:${suffix}`;
-      const label = featureLabel(feature);
+      const label = feature === "source" ? "Writer order" : featureLabel(feature);
       const timing = feature === "time" ? " (share of writing time)" : "";
       const group = grouped.get(key) ?? { key, feature, label: `${label}${timing}${suffix}`, ids: [], priorities: new Set(), units: 0, details: [] };
       group.ids.push(attr.id);
@@ -252,7 +258,7 @@
       const where = attr.expected?.trend || attr.scope.window ? "Whole pattern" : formatBlockRef(attr.scope, anchorsById, true);
       const metric = label + (attr.expected?.trend ? " trend" : attr.scope.window ? " average" : "");
       const who = attr.scope.source ? ` (${sourceLabel(attr.scope.source)} blocks only)` : "";
-      group.details.push(`${where}: ${metric} close to your selection${who}`);
+      group.details.push(feature === "source" ? "Writer order close to your selection" : `${where}: ${metric} close to your selection${who}`);
       grouped.set(key, group);
     });
     const total = [...grouped.values()].reduce((sum, group) => sum + group.units, 0);
@@ -422,6 +428,11 @@
       <span class="spec-title">
         Pattern rules ({blockCount(draft.span.min_blocks, draft.span.max_blocks)})
       </span>
+      <label class="nearby-lengths" title="Also match windows one block shorter or longer than your selection.">
+        <input type="checkbox" checked={draft.span.min_blocks !== draft.span.max_blocks} {disabled}
+          on:change={changeLengths} />
+        Allow nearby lengths
+      </label>
       {#if isEdited}
         <span class="edited-pill">Changed (click Search)</span>
       {/if}
@@ -685,6 +696,7 @@
 
   .spec-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
@@ -697,6 +709,15 @@
     color: #137a7f;
     letter-spacing: 0.01em;
   }
+
+  .nearby-lengths {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+  }
+
+  .nearby-lengths input { accent-color: #137a7f; }
 
   .edited-pill {
     font-size: 11px;

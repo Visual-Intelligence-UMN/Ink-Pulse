@@ -1,5 +1,5 @@
 import Papa from "papaparse";
-import { bindAnchors, validateSpec, dropConstraintOnlyAttributes } from "./patternSpec.js";
+import { bindAnchors, validateSpec, dropConstraintOnlyAttributes, isSourceOrderAttribute } from "./patternSpec.js";
 
 export const BLOCK_DEFINITION =
   'A block is one contiguous writing segment by a single contributor ("user" = Human, "api" = AI) ' +
@@ -11,7 +11,7 @@ export const BLOCK_DEFINITION =
   "the whole session.";
 
 export const DEFAULT_FEATURE_CATALOG_CSV = `id,label,level,value_type,unit,normalization,provenance,role,meaning,source,scalar,pairwise,ratio,trend,count,aggregate,session-position
-source,Source,block,source,categorical,categorical,block.source,constraint-only,"Contributor of the block: ""user"" (Human) or ""api"" (AI). Supports single-block equality, full-window sequence lock ({sequence: true} = {reference: true}) for turn-taking order, and counting matching blocks. Used for filtering only, not for ranking.",=,,,,,= < <= > >=,,
+source,Source,block,source,categorical,categorical,block.source,constraint-only,"Contributor of the block: ""user"" (Human) or ""api"" (AI). Supports single-block equality, full-window sequence lock ({sequence: true} = {reference: true}) for turn-taking order, and counting matching blocks. Used for filtering, and for ranking only as the whole-window turn-taking order (normalized edit distance to the selection).",=,,,,,= < <= > >=,,
 progress,Writing Progress,block,number,ratio_0_1,robust_iqr,end_progress - start_progress,descriptor,"Fraction of total session text added during the block on a 0-1 scale (e.g., 0.05 = 5% of final text, not percentage points). For session-position, normalized start progress in [0, 1] across the whole session.",,= < <= > >=,= < <= > >=,= < <= > >=,< >,= < <= > >=,= < <= > >=,= < <= > >=
 semantic_change,Semantic Change,block,number,residual_vector_norm,robust_iqr,residual_vector_norm,descriptor,"Novelty or semantic shift introduced by the block, measured as residual_vector_norm (nonnegative number, typically 0 to ~1).",,= < <= > >=,= < <= > >=,= < <= > >=,< >,= < <= > >=,= < <= > >=,
 time,Duration,block,number,seconds,session_span,end_time - start_time,descriptor,"Block duration in seconds (end_time - start_time; 0 is a valid recorded duration for AI insertions, not missing). For ranking, a block's duration is divided by the session's writing time (last block end − first block start), giving a value in [0, 1]. For session-position, normalized elapsed time in [0, 1] at block start across the whole session.",,= < <= > >=,= < <= > >=,= < <= > >=,< >,= < <= > >=,= < <= > >=,= < <= > >=
@@ -79,9 +79,9 @@ INTERPRETATION RULES
 - Represent required events using anchors. Represent permitted intermediate events using gap rules. Do not constrain intermediate blocks unless the analyst's description requires it.
 - Use the supplied default span bounds unless the analyst explicitly states a different count or duration.
 - Represent stated events as anchors with their predicate, not as block numbers; use {offset} only for a block counted from the start of the span. Never create anchors with dummy predicates such as >= 0.
-- Emit a source sequence constraint only for full turn-taking order, not single-contributor filters.
+- Emit a source sequence constraint only when the analyst explicitly requires the exact turn-taking order of the reference, not for single-contributor filters.
 - A full source sequence (turn-taking order) fixes the length: use min_blocks = max_blocks = the reference length.
-- Source is used only for filtering; do not create attributes on source.
+- Source may be ranked only as the whole-window turn-taking order: an attribute with feature_id source, scope {window: true} and expected {sequence: true}. Use it when the reference's turn-taking order matters but the analyst did not require that exact order; do not create other attributes on source.
 - Do not invent numeric thresholds. If the analyst uses an ambiguous term such as "substantial," "brief," "many," or "similar," encode only an explicitly supported direction and place the unresolved magnitude under unresolved. For ratio without a stated multiplier, suggest a reference-valid default and alternatives.
 - Record the provenance of every constraint and attribute as one of user-description, reference-example, system-default, or analyst-confirmed.
 - When the description cannot be represented with the available features, report the limitation under unresolved rather than substituting an unrelated feature.
@@ -140,9 +140,9 @@ export const PATTERN_SPEC_SCHEMA_GUIDE = {
   attributes: [
     {
       id: "string (unique)",
-      feature_id: "catalog feature_id with role 'descriptor' and value_type 'number'",
+      feature_id: "catalog feature_id with role 'descriptor' and value_type 'number' | 'source' only with {window: true} and {sequence: true}",
       scope: "BlockRef | {window: true} | {window: true, source: 'user' | 'api'}",
-      expected: "{value: number} | {operator, value: number} | {trend: 'increasing' | 'decreasing'}",
+      expected: "{value: number} | {operator, value: number} | {trend: 'increasing' | 'decreasing'} | {sequence: true} (whole-window source order only)",
       priority: "'primary' | 'secondary'",
       provenance: "Provenance",
     },
@@ -180,7 +180,7 @@ export const CONSTRAINT_FORMS_GUIDE = {
     "Only add unresolved entries for genuine ambiguities, unstated thresholds/multipliers, or out-of-catalog concepts. Do not mark already-encoded constraints (e.g., whole-span sums/distributions, directional trend slopes/magnitudes or rebounds), soft similarity tolerances, or unstated ranking/comparison criteria as unresolved.",
     "If an ambiguous term could map to multiple features or contradicts the reference, place it in unresolved rather than guessing a hard constraint.",
     "Provenance is one of: 'user-description', 'reference-example', 'system-default', 'analyst-confirmed'.",
-    "Features with role 'constraint-only' (such as 'source') cannot appear in attributes.",
+    "Features with role 'constraint-only' (such as 'source') cannot appear in attributes, except the source turn-taking order: {feature_id: 'source', scope: {window: true}, expected: {sequence: true}}.",
   ],
   forms: {
     source_block: {
@@ -664,8 +664,10 @@ export function refineWithRepair({ response, original, catalog, blocks, send }) 
 const contributor = (value) => ({ user: "Human", api: "AI" })[value] ?? value;
 const blockRange = (min, max) => `${min === max ? min : `${min}–${max}`} ${min === max && min === 1 ? "block" : "blocks"}`;
 
-function attributeContent({ feature_id, scope, expected, priority }) {
-  return { feature_id, scope, kind: expected.trend ? "Trend" : scope.window ? "Average" : "Value", priority };
+function attributeContent(entry) {
+  const { feature_id, scope, expected, priority } = entry;
+  const kind = isSourceOrderAttribute(entry) ? "Writer order" : expected.trend ? "Trend" : scope.window ? "Average" : "Value";
+  return { feature_id, scope, kind, priority };
 }
 
 function previewFormat(spec, catalog) {
@@ -685,8 +687,10 @@ function previewFormat(spec, catalog) {
     const { feature_id: id, type, left, operator, right, expected } = entry;
     if (expected) {
       const { scope, kind, priority } = attributeContent(entry);
+      const priorityLabel = priority === "primary" ? "Primary" : "Secondary";
+      if (kind === "Writer order") return `Writer order close to your selection (${priorityLabel})`;
       const where = scope.window ? `${label(id)} across ${inWindow(scope.source)}` : at(id, scope);
-      return `${where}: ${kind} (${priority === "primary" ? "Primary" : "Secondary"})`;
+      return `${where}: ${kind} (${priorityLabel})`;
     }
     const limit = value(id, right?.value);
     if (left.sequence) return `Contributor order: ${right.sources?.map(contributor).join(" → ") ?? "same as the reference"}`;

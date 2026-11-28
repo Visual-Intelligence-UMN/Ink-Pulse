@@ -1,4 +1,5 @@
 import { loadFeatureCatalog } from "./interpreterPrompt.js";
+import { isSourceOrderAttribute } from "./patternSpec.js";
 
 // Similarity ranking, shared by routes/+page.svelte and workers/rankWorker.js
 // (and by the offline test script in the rebuttal workspace).
@@ -53,8 +54,25 @@ export function normalizeBlockValue(featureId, block, ctx = {}) {
   return Number.isFinite(scaled) ? scaled : null;
 }
 
+function writerOrderDistance(blocks, referenceSources) {
+  const known = (writer) => writer === "user" || writer === "api";
+  if (!referenceSources?.every(known) || !blocks.every((block) => known(block?.source))) return null;
+  const row = [0, ...referenceSources.map((_, i) => i + 1)];
+  // Keep one Levenshtein row; the saved diagonal is used for substitution.
+  for (const { source } of blocks) {
+    let diagonal = row[0]++;
+    for (let j = 1; j < row.length; j++) {
+      const above = row[j];
+      row[j] = Math.min(above + 1, row[j - 1] + 1, diagonal + Number(source !== referenceSources[j - 1]));
+      diagonal = above;
+    }
+  }
+  return row.at(-1) / (Math.max(blocks.length, referenceSources.length) || 1);
+}
+
 /** @param {any} attr @param {any[]} blocks @param {any} [ctx] */
 export function attributeDescriptor(attr, blocks, ctx = {}) {
+  if (isSourceOrderAttribute(attr)) return writerOrderDistance(blocks, ctx.referenceSources);
   const { scope, feature_id: feature } = attr;
   const trend = attr.expected?.trend;
   if (!trend && !scope.window) {
@@ -88,9 +106,9 @@ export function fallbackAttributes(n, catalog = loadFeatureCatalog(undefined).ca
 }
 
 export function specWeights(spec, catalog = loadFeatureCatalog(undefined).catalog, referenceLength = 1) {
-  const attributes = (spec?.attributes ?? []).filter(({ feature_id, priority }) =>
-    feature_id !== "source" && (priority === "primary" || priority === "secondary") &&
-    isNumericDescriptor(catalog, feature_id));
+  const attributes = (spec?.attributes ?? []).filter((attr) =>
+    (attr.priority === "primary" || attr.priority === "secondary") &&
+    (attr.feature_id === "source" ? isSourceOrderAttribute(attr) : isNumericDescriptor(catalog, attr.feature_id)));
   if (attributes.length) {
     const raw = attributes.map(({ priority }) => priority === "primary" ? 2 : 1);
     const total = raw.reduce((a, b) => a + b, 0);
@@ -114,8 +132,9 @@ export function rankSpecCandidates(candidates, referenceBlocks, spec, options = 
   const { attributes, weights } = specWeights(spec, catalog, referenceBlocks.length);
   if (!weights.length) return candidates.map(({ segmentId }) => [segmentId, 0]);
   const refAnchors = options.anchorOffsets ?? new Map((spec?.span?.anchors ?? []).map(({ id, offset }) => [id, offset]));
+  const referenceSources = referenceBlocks.map((block) => block?.source);
   const describe = (blocks, sessionSpan, anchorOffsets = refAnchors) =>
-    attributes.map((attr) => attributeDescriptor(attr, blocks, { stats, anchorOffsets, sessionSpan }));
+    attributes.map((attr) => attributeDescriptor(attr, blocks, { stats, anchorOffsets, sessionSpan, referenceSources }));
   // The page owns this cache per search; only priorities change when it is reused.
   const ref = descriptorCache?.ref ?? describe(referenceBlocks, referenceSessionSpan ?? specSessionSpan(referenceSessionBlocks));
   if (ref.some((value) => value == null)) console.warn("Missing reference ranking descriptor; its distance term is zero.");
