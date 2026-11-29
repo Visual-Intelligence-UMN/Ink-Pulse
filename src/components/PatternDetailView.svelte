@@ -17,14 +17,17 @@
   export let selectedDataset;
   export let userInputStore;
 
-  const init = searchPatternSet.find(
+  // Derived from the props so the view stays correct when another pattern is opened or the
+  // saved patterns change (a dataset's baseline row may appear after this view first rendered).
+  $: init = searchPatternSet.find(
     (p) => p.id === "pattern_0" && p.dataset === pattern.dataset,
   );
-  let featureData = init?.featuredata || [];
+  $: featureData = init?.featuredata || [];
 
+  $: featureRows = featureData.length > 0 ? featureData : compareFeatureData;
   $: featureKeys =
-    featureData.length > 0
-      ? Object.keys(featureData[0]).filter((k) => k !== "session_id")
+    featureRows.length > 0
+      ? Object.keys(featureRows[0]).filter((k) => k !== "session_id")
       : [];
   function getFeatureValues(feature, sessionIds) {
     return featureData
@@ -44,16 +47,21 @@
   // let lengthSummaryData = init.lengthSummaryData;
   // let overallSemScoreData = init.overallSemScoreData;
   // let overallSemScoreSummaryData = init.overallSemScoreSummaryData;
-  let patternData = featureData;
-  let flag = "overall";
+  // The pattern this one is compared with, as "id::dataset". Empty means "use the default".
+  let selectedIdDataset = "";
+  let lastPatternKey = "";
+  $: selected = findPatternByKey(selectedIdDataset);
   // Feature rows of the dataset the compared pattern belongs to (its sessions are looked up here).
-  let compareFeatureData = featureData;
-  // `init` is missing when this pattern's dataset has not been opened yet.
-  let selectedIdDataset = init ? `${init.id}::${init.dataset}` : "";
-  $: title = [
-    pattern?.name,
-    normalizeName(findPatternByKey(selectedIdDataset)?.name),
-  ] as [string, string];
+  $: compareFeatureData = selected
+    ? searchPatternSet.find((p) => p.id === "pattern_0" && p.dataset === selected.dataset)?.featuredata || []
+    : [];
+  $: flag = !selected || selected.id === "pattern_0" ? "overall" : selected.id;
+  $: patternData = !selected
+    ? []
+    : selected.id === "pattern_0"
+      ? selected.featuredata || []
+      : (selected.pattern || []).map((item) => item.sessionId);
+  $: title = [pattern?.name, normalizeName(selected?.name)] as [string, string];
 
   const dispatch = createEventDispatcher();
 
@@ -69,7 +77,12 @@
     dispatch("delete-pattern", { pattern });
   }
 
+  // One click reaches both the session cell and its table row, so both report it; act on it once.
+  let lastRowClick = { id: "", at: 0 };
   function handleRowClick(sessionData) {
+    const now = Date.now();
+    if (lastRowClick.id === sessionData?.sessionId && now - lastRowClick.at < 400) return;
+    lastRowClick = { id: sessionData?.sessionId, at: now };
     dispatch("row-click", { sessionData });
   }
 
@@ -88,56 +101,12 @@
     return searchPatternSet.find((p) => p.id === id && p.dataset === dataset);
   }
 
-  function handleSelectChange(event) {
-    const selectedKey = event.target.value;
-    selectedIdDataset = selectedKey;
-    const select = findPatternByKey(selectedKey);
-    if (!select) return;
-    compareFeatureData =
-      searchPatternSet.find((p) => p.id === "pattern_0" && p.dataset === select.dataset)
-        ?.featuredata || [];
-
-    const [selectedValue, _] = selectedKey.split("::");
-
-    if (selectedValue === "pattern_0") {
-      flag = "overall";
-      title = [pattern.name, normalizeName(select?.name)];
-      patternData = select?.featuredata;
-      // scoreSummary = select?.scoreSummary;
-      // percentageSummaryData = select?.percentageSummaryData;
-      // percentageData = select?.percentageData;
-      // lengthData = select?.lengthData;
-      // lengthSummaryData = select?.lengthSummaryData;
-      // overallSemScoreData = select?.overallSemScoreData;
-      // overallSemScoreSummaryData = select?.overallSemScoreSummaryData;
-    } else {
-      flag = selectedValue;
-      title = [pattern.name, normalizeName(select?.name)];
-      const selectData = select?.pattern || [];
-      patternData = selectData.map((item) => item.sessionId);
-      // const patternSessions = select.pattern || [];
-      // const temp = {};
-      // for (const session of patternSessions) {
-      //   const score = Number(session.llmScore);
-      //   temp[score] = (temp[score] || 0) + 1;
-      // }
-      // scoreSummary = Object.fromEntries(
-      //   Object.entries(temp).map(([k, v]) => [Number(k), v])
-      // );
-      // percentageSummaryData = select.pattern;
-      // lengthSummaryData = select.pattern;
-      // overallSemScoreSummaryData = select.pattern;
-    }
-  }
-
   $: patternSessions = pattern?.pattern || [];
   $: savedThreshold = pattern?.reproducibility?.threshold ?? pattern?.threshold ?? pattern?.artifact?.threshold;
-  $: savedSessionDistances = pattern?.reproducibility?.sessionBestDistances ?? pattern?.artifact?.sessionBestDistances ?? null;
-  const sessionBestDistance = (sessionData) =>
-    Number.isFinite(sessionData?.bestDistance)
-      ? sessionData.bestDistance
-      : savedSessionDistances?.[sessionData?.sessionId];
-  $: hasSessionDistances = patternSessions.some((s) => Number.isFinite(sessionBestDistance(s)));
+
+  // Where the selected region comes from; older patterns have one dataset for both.
+  $: referenceDataset =
+    pattern?.searchDetail?.referenceDataset ?? pattern?.referenceDataset ?? pattern?.dataset;
 
   // The natural-language input the pattern was searched with.
   $: specInput = pattern?.searchSpec?.userInput || "";
@@ -172,33 +141,25 @@
   );
   const optionLabel = (p) =>
     normalizeName(p.name) + (p.dataset !== pattern.dataset ? ` (${p.dataset})` : "");
+  const keyOf = (p) => `${p.id}::${p.dataset}`;
+  // Start from this pattern's own dataset baseline whenever a different pattern is opened or the choice disappears.
   $: {
-    if (
-      selectedIdDataset &&
-      !filteredPatterns.find(
-        (p) => `${p.id}::${p.dataset}` === selectedIdDataset,
-      )
-    ) {
-      const defaultPattern =
-        filteredPatterns.find((p) => p.id === "pattern_0" && p.dataset === pattern.dataset) ||
-        filteredPatterns[0];
-      if (defaultPattern) {
-        const dataset = defaultPattern.dataset.startsWith("Others-")
-          ? "Others"
-          : defaultPattern.dataset;
-
-        selectedIdDataset = `${defaultPattern.id}::${dataset}`;
-        handleSelectChange({ target: { value: selectedIdDataset } });
-      }
+    const patternKey = `${pattern?.dataset}::${pattern?.id}`;
+    const fallback =
+      filteredPatterns.find((p) => p.id === "pattern_0" && p.dataset === pattern.dataset) || filteredPatterns[0];
+    if (patternKey !== lastPatternKey) {
+      lastPatternKey = patternKey;
+      selectedIdDataset = fallback ? keyOf(fallback) : "";
+    } else if (fallback && !filteredPatterns.some((p) => keyOf(p) === selectedIdDataset)) {
+      selectedIdDataset = keyOf(fallback);
     }
   }
 </script>
 
 <div>
   <div class="pattern-detail-header">
-    <button class="back-button" on:click={handleBack}> ← Back </button>
     <h2>Pattern "{pattern?.name}" Details</h2>
-    <button class="close-button" on:click={handleBack}>✕</button>
+    <button class="close-button" aria-label="Close" on:click={handleBack}>✕</button>
   </div>
 
   <div class="pattern-info">
@@ -206,6 +167,7 @@
       {pattern?.name?.slice(0, 2).toUpperCase() || "?"}
     </div>
     <div class="pattern-stats">
+      <h5 style="margin: 0;">Sessions dataset: {pattern?.dataset}</h5>
       <span> {patternSessions.length} sessions</span>
       {#if pattern?.searchSpec?.mode === "spec" || Number.isFinite(savedThreshold)}
         <span>
@@ -232,7 +194,6 @@
         <select
           id="pattern-select"
           bind:value={selectedIdDataset}
-          on:change={handleSelectChange}
         >
           {#each filteredPatterns as filteredPattern}
             <option value={`${filteredPattern.id}::${filteredPattern.dataset}`}>
@@ -248,7 +209,7 @@
   <div class="pattern-item">
     {#if pattern?.searchDetail}
     <div class="pattern-header">
-      <h5 style="margin: 0 0 4px 0;">Dataset: {pattern?.dataset}</h5>
+      <h5 style="margin: 0 0 4px 0;">Selection dataset: {referenceDataset}</h5>
     </div>
     <div class="pattern-header">
       <h5 style="margin: 0 0 4px 0;">Session: {pattern.searchDetail.sessionId?.slice(0, 4) ?? ""}</h5>
@@ -467,9 +428,6 @@
       <thead>
         <tr>
           <th style="width: 100%">Activity</th>
-          {#if hasSessionDistances}
-            <th style="white-space: nowrap;">Best Distance</th>
-          {/if}
         </tr>
         <tr> </tr>
       </thead>
@@ -487,19 +445,12 @@
                 highlightPatterns={sessionData.pattern_indices || null}
               />
             </td>
-            {#if hasSessionDistances}
-              <td class="distance-cell">
-                {#if Number.isFinite(sessionBestDistance(sessionData))}
-                  d = {formatDistance(sessionBestDistance(sessionData))}
-                {/if}
-              </td>
-            {/if}
           </tr>
         {/each}
 
         {#if patternSessions.length === 0}
           <tr>
-            <td colspan={hasSessionDistances ? 2 : 1} class="empty-state">
+            <td class="empty-state">
               No sessions found in this pattern
             </td>
           </tr>
@@ -532,9 +483,10 @@
   }
 
   .pattern-detail-header {
+    position: relative;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     margin-bottom: 20px;
     padding-bottom: 15px;
     border-bottom: 2px solid #e0e0e0;
@@ -542,12 +494,15 @@
 
   .pattern-detail-header h2 {
     margin: 0;
-    font-size: 24px;
+    font-size: 16px;
+    font-weight: 600;
     color: #333;
   }
 
-  .back-button,
   .close-button {
+    position: absolute;
+    top: 0;
+    right: 0;
     background: none;
     border: none;
     font-size: 16px;
@@ -557,7 +512,6 @@
     transition: background-color 0.2s ease;
   }
 
-  .back-button:hover,
   .close-button:hover {
     background-color: #f0f0f0;
   }
@@ -587,8 +541,8 @@
     display: flex;
     flex-direction: column;
     gap: 5px;
-    font-size: 14px;
-    color: #666;
+    font-size: 13px;
+    color: #5f6368;
   }
 
   .table-container {
@@ -610,7 +564,8 @@
   }
 
   .pattern-sessions-table th {
-    padding: 15px;
+    padding: 10px 15px;
+    font-size: 13px;
     text-align: left;
     font-weight: 600;
     color: #333;
@@ -638,14 +593,6 @@
 
   .activity-cell {
     vertical-align: top;
-  }
-
-  .distance-cell {
-    vertical-align: middle;
-    white-space: nowrap;
-    padding: 0 16px;
-    font-size: 13px;
-    color: #5f6368;
   }
 
   .empty-state {

@@ -167,11 +167,12 @@
       bars.attr("opacity", (d) => (selectedIds.has(d.id) ? 0.9 : 0.1));
     }
 
+    // A search result names its blocks exactly, so highlight those blocks. A range test on the x-axis
+    // would also pick up a neighbouring block that only touches the window's edge (for example when a
+    // block in the window has zero width on the progress axis). The range test below is the fallback.
     if (
       sharedSelection.selectionSource === "searchResult" &&
-      Array.isArray(sharedSelection.segmentTimes) &&
-      xAxisField !== "progress" &&
-      xAxisField !== "time"
+      Array.isArray(sharedSelection.segmentTimes)
     ) {
       const filteredData = processedData.filter((d) =>
         sharedSelection.segmentTimes.some(
@@ -180,12 +181,14 @@
             Math.abs(d.endTime * 60 - et) < 1e-6,
         ),
       );
-      if (!filteredData.length) {
+      if (filteredData.length) {
+        highlightBars(filteredData);
+        return;
+      }
+      if (xAxisField !== "progress" && xAxisField !== "time") {
         bars.attr("opacity", barOpacity).attr("stroke-width", 0.1);
         return;
       }
-      highlightBars(filteredData);
-      return;
     }
 
     // genral: xMin/xMax/xField first
@@ -427,8 +430,8 @@
       })
       .attr("width", (d) => {
         if (xConfig.hasRange) {
-          // X axis is range: width = range span
-          return Math.abs(xScale(d.xEnd) - xScale(d.xStart));
+          // X axis is range: width = range span; blocks that add no text still get a thin sliver
+          return Math.max(1.5, Math.abs(xScale(d.xEnd) - xScale(d.xStart)));
         } else {
           // X axis is point value: fixed width
           return fixedBarWidth;

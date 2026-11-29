@@ -312,10 +312,25 @@ if (typeof window !== 'undefined' && typeof indexedDB !== 'undefined') {
       searchPatternSet.set(initialValue);
       // console.log('Loaded from IndexedDB:', initialValue);
 
+      // Every change rewrites the whole list (sessions, charts, feature tables), which blocks the page
+      // while it is copied. Wait briefly so a burst of changes is written once, and write straight
+      // away if the tab is being hidden or closed.
+      let latest;
+      let saveTimer = null;
+      const flush = () => {
+        if (saveTimer === null) return;
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        saveToDB(CACHE_KEY, latest).catch(err => console.warn('Failed to save to IndexedDB:', err));
+      };
       searchPatternSet.subscribe(value => {
-        saveToDB(CACHE_KEY, value)
-          // .then(() => console.log('Saved to IndexedDB:', value))
-          .catch(err => console.warn('Failed to save to IndexedDB:', err));
+        latest = value;
+        if (saveTimer !== null) clearTimeout(saveTimer);
+        saveTimer = setTimeout(flush, 200);
+      });
+      window.addEventListener('pagehide', flush);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flush();
       });
     })
     .catch(err => {
