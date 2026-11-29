@@ -66,9 +66,8 @@ INPUTS
 You will receive:
 - a natural-language description of the intended pattern;
 - an ordered reference episode with block-level feature values;
-- a feature catalog defining the available features and operations;
-- default minimum and maximum candidate-span lengths; and
-- the JSON schema for PatternSpecDraft.
+- a feature catalog defining the available features and operations; and
+- default span bounds and the JSON schema for PatternSpecDraft.
 INTERPRETATION RULES
 - Treat the selected episode as a reference example, not as a complete statement of the analyst's intent.
 - Use only feature identifiers from the supplied feature catalog.
@@ -77,7 +76,7 @@ INTERPRETATION RULES
 - Represent salient properties visible in the reference but not stated by the analyst as soft ranking attributes.
 - Preserve variable-length matching unless the analyst explicitly requests an exact number of blocks or events.
 - Represent required events using anchors. Represent permitted intermediate events using gap rules. Do not constrain intermediate blocks unless the analyst's description requires it.
-- Use the supplied default span bounds unless the analyst explicitly states a different count or duration.
+- Use the supplied default span bounds (minimum and maximum candidate-span lengths) unless the analyst explicitly states a different count or duration.
 - Represent stated events as anchors with their predicate, not as block numbers; use {offset} only for a block counted from the start of the span. Never create anchors with dummy predicates such as >= 0.
 - Emit a source sequence constraint only when the analyst explicitly requires the exact turn-taking order of the reference, not for single-contributor filters.
 - A full source sequence (turn-taking order) fixes the length: use min_blocks = max_blocks = the reference length.
