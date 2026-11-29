@@ -1,17 +1,21 @@
 <script>
-  import { createEventDispatcher } from "svelte";
+  import { createEventDispatcher, tick } from "svelte";
   import { confirmRatio } from "../lib/specSearch.js";
-  import { attributeToRankingKey, weightsFromSpec } from "../lib/ranking.js";
+  import { specWeights } from "../lib/ranking.js";
+  import { setNearbyLengths } from "../lib/patternSpec.js";
 
   /** @type {any} */
   export let interpretation = null;
   export let disabled = false;
+  export let featureCatalog;
   export let isEdited = false;
+  /** @type {any} */
+  export let weightState = null;
   const dispatch = createEventDispatcher();
   $: draft = interpretation?.draft;
   $: pendingIds = interpretation?.pendingIds ?? [];
   $: explanations = new Map((draft?.explanations ?? []).map(({ target_id, text }) => [target_id, text]));
-  $: anchorsById = new Map((draft?.span?.anchors ?? []).map((anchor) => [anchor.id, anchor]));
+  $: anchorsById = new Map((draft?.span?.anchors ?? []).map((anchor, i) => [anchor.id, i + 1]));
 
   let customRatioId = null;
   let customRatioValue = undefined;
@@ -26,8 +30,13 @@
   }
   $: if (!draft) customRatioId = null;
 
-  function update(nextDraft, nextPendingIds = interpretation.pendingIds) {
-    dispatch("specState", { ...interpretation, draft: nextDraft, pendingIds: nextPendingIds });
+  function update(nextDraft, nextPendingIds = interpretation.pendingIds, editedLengths = false) {
+    dispatch("specState", { ...interpretation, draft: nextDraft, pendingIds: nextPendingIds, editedLengths });
+  }
+
+  function changeLengths(event) {
+    if (disabled) return;
+    update(setNearbyLengths(draft, interpretation.reference.length, event.currentTarget.checked), pendingIds, true);
   }
 
   function removeConstraints(ids) {
@@ -41,16 +50,12 @@
     }, pendingIds.filter((pendingId) => !idSet.has(pendingId)));
   }
 
-  function setGroupPriority(rankingKey, nextPriority) {
-    if (disabled) return;
-    const changed = (draft?.attributes ?? []).some(
-      (entry) => attributeToRankingKey(entry) === rankingKey && entry.priority !== nextPriority,
-    );
-    if (!changed) return;
+  function setGroupPriority(group, nextPriority) {
+    if (disabled || (!group.mixed && group.priority === nextPriority)) return;
     update({
       ...draft,
       attributes: draft.attributes.map((entry) =>
-        attributeToRankingKey(entry) === rankingKey ? { ...entry, priority: nextPriority } : entry,
+        group.ids.includes(entry.id) ? { ...entry, priority: nextPriority } : entry,
       ),
     });
   }
@@ -85,12 +90,6 @@
     semantic_change: "Semantic change",
     time: "Duration",
   };
-  const RANK_KEY_META = {
-    s: { label: "Source", feature: "source" },
-    p: { label: "Writing progress", feature: "progress" },
-    sem: { label: "Semantic change", feature: "semantic_change" },
-    tr: { label: "Semantic trend", feature: "semantic_change" },
-  };
 
   function sourceLabel(value) {
     if (value === "user") return "Human";
@@ -102,60 +101,50 @@
     return OP_SYMBOL[op] ?? op;
   }
 
+  const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumSignificantDigits: 21, useGrouping: false });
   function formatValue(featureId, value) {
     if (featureId === "source") return sourceLabel(value);
     if (!Number.isFinite(value)) return String(value ?? "");
-    if (featureId === "progress") {
-      return value >= 0 && value <= 1 ? `${+(value * 100).toFixed(1)}%` : `${+value.toFixed(2)}`;
-    }
-    if (featureId === "time") return `${+value.toFixed(1)}s`;
-    return `${+value.toFixed(2)}`;
+    if (featureId === "progress" && value >= 0 && value <= 1) return percent.format(value);
+    return featureId === "time" ? `${value}s` : String(value);
   }
 
-  function resolveOffset(ref, anchorMap) {
-    if (Number.isInteger(ref?.offset)) return ref.offset;
-    if (ref?.anchor_id && anchorMap.has(ref.anchor_id)) {
-      const anchor = anchorMap.get(ref.anchor_id);
-      if (Number.isInteger(anchor?.offset)) return anchor.offset;
-    }
-    return null;
+  function formatEvent(event, eventMap, label) {
+    const ordinal = event.selector === "last-matching" ? "Last" : "First";
+    const pred = event.predicate;
+    const match = formatPredicate(pred, label);
+    const previous = eventMap.get(event.after);
+    const after = previous ? ` after event ${previous}` : "";
+    return `Event ${eventMap.get(event.id)}: ${ordinal} ${pred.feature_id === "source" && pred.operator === "=" ? match : `block with ${match}`}${after}`;
   }
 
-  function formatBlockRef(ref, anchorMap) {
+  function formatBlockRef(ref, anchorMap, lineStart = false) {
     if (Number.isInteger(ref?.offset)) return `Block ${ref.offset + 1}`;
-    if (ref?.anchor_id) {
-      const anchor = anchorMap.get(ref.anchor_id);
-      if (Number.isInteger(anchor?.offset)) {
-        const tag =
-          anchor.predicate?.feature_id === "source" && anchor.predicate?.operator === "="
-            ? ` (${sourceLabel(anchor.predicate.value)})`
-            : "";
-        return `Block ${anchor.offset + 1}${tag}`;
-      }
-      return `anchor ${ref.anchor_id}`;
-    }
-    return "block";
+    const event = anchorMap.get(ref?.anchor_id);
+    return event ? `${lineStart ? "Event" : "event"} ${event}` : "block";
   }
 
-  function formatFeatureRef(ref, defaultFeature, anchorMap) {
+  $: featureLabel = (id) => featureCatalog?.find((entry) => entry.id === id)?.label?.trim() || FEATURE_LABELS[id] || "Feature";
+
+  function formatFeatureRef(ref, defaultFeature, anchorMap, label) {
     const blockText = formatBlockRef(ref, anchorMap);
     const featureId = ref?.feature_id ?? defaultFeature;
     if (featureId !== defaultFeature) {
-      return `${FEATURE_LABELS[featureId] ?? featureId} at ${blockText}`;
+      return `${label(featureId)} at ${blockText}`;
     }
     return blockText;
   }
 
-  function formatPredicate(pred) {
+  function formatPredicate(pred, label) {
     if (!pred) return "";
     if (pred.feature_id === "source" && pred.operator === "=") {
       return `${sourceLabel(pred.value)} block`;
     }
-    return `${FEATURE_LABELS[pred.feature_id] ?? pred.feature_id} ${formatOp(pred.operator)} ${formatValue(pred.feature_id, pred.value)}`;
+    return `${label(pred.feature_id)} ${formatOp(pred.operator)} ${formatValue(pred.feature_id, pred.value)}`;
   }
 
-  function formatConstraint(clause, anchorMap, expMap) {
-    const feat = FEATURE_LABELS[clause.feature_id] ?? clause.feature_id;
+  function formatConstraint(clause, anchorMap, label) {
+    const feat = label(clause.feature_id);
     const op = formatOp(clause.operator);
     switch (clause.type) {
       case "source": {
@@ -165,13 +154,13 @@
             : "matches reference";
           return `Author order: ${seq}`;
         }
-        return `${formatBlockRef(clause.left, anchorMap)} is ${sourceLabel(clause.right?.value)}`;
+        return `${formatBlockRef(clause.left, anchorMap, true)} ${clause.operator === "=" ? "is" : op} ${sourceLabel(clause.right?.value)}`;
       }
       case "scalar":
         return `${feat} at ${formatBlockRef(clause.left, anchorMap)} ${op} ${formatValue(clause.feature_id, clause.right?.value)}`;
       case "pairwise": {
         const leftText = formatBlockRef(clause.left, anchorMap);
-        const rightText = formatFeatureRef(clause.right, clause.feature_id, anchorMap);
+        const rightText = formatFeatureRef(clause.right, clause.feature_id, anchorMap, label);
         return `${feat}: ${leftText} ${op} ${rightText}`;
       }
       case "trend": {
@@ -180,14 +169,14 @@
         return `${who}${feat.toLowerCase()} trend: ${dir}`;
       }
       case "count":
-        return `Count of (${formatPredicate(clause.left?.predicate)}) ${op} ${clause.right?.value}`;
+        return `Count of (${formatPredicate(clause.left?.predicate, label)}) ${op} ${clause.right?.value}`;
       case "aggregate": {
         const agg = clause.left?.aggregate ?? "value";
         const who = clause.left?.source ? `${sourceLabel(clause.left.source)} ` : "";
         let rightText;
         if (clause.right && "aggregate" in clause.right) {
           const rFeatId = clause.right.feature_id ?? clause.feature_id;
-          const rFeat = FEATURE_LABELS[rFeatId] ?? rFeatId;
+          const rFeat = label(rFeatId);
           const rWho = clause.right.source ? `${sourceLabel(clause.right.source)} ` : "";
           rightText = `${clause.right.aggregate} ${rWho}${rFeat.toLowerCase()}`;
         } else {
@@ -196,32 +185,22 @@
         return `${agg} ${who}${feat.toLowerCase()} ${op} ${rightText}`;
       }
       case "session-position": {
-        const axisLabel = clause.feature_id === "time" ? "elapsed time" : "writing progress";
-        const pct = Number.isFinite(clause.right?.value)
-          ? `${+(clause.right.value * 100).toFixed(1)}% of session`
-          : String(clause.right?.value);
-        return `${formatBlockRef(clause.left, anchorMap)} (${axisLabel}) ${op} ${pct}`;
+        const when = { "=": "at", "<": "before", "<=": "at or before", ">": "after", ">=": "at or after" }[clause.operator];
+        const axis = clause.feature_id === "time" ? "session time" : "session's writing progress";
+        return `${formatBlockRef(clause.left, anchorMap, true)} starts ${when} ${percent.format(clause.right.value)} of the ${axis}`;
       }
       default:
-        return expMap.get(clause.id) ?? `${feat} (${clause.type})`;
+        return feat;
     }
   }
 
   $: filterView = (() => {
-    if (!draft) return { rows: [], fixedAnchors: [] };
+    if (!draft) return [];
     const singleSourceClauses = [];
     const otherClauses = [];
-    const sequenceSources = [];
-    const coveredSourceOffsets = new Set();
-
     for (const clause of draft.constraints ?? []) {
-      if (clause.type === "source" && clause.left?.sequence) {
-        if (Array.isArray(clause.right?.sources)) sequenceSources.push(clause.right.sources);
-        otherClauses.push(clause);
-      } else if (clause.type === "source" && clause.operator === "=" && clause.right?.value) {
-        const off = resolveOffset(clause.left, anchorsById);
-        if (Number.isInteger(off)) coveredSourceOffsets.add(`${off}:${clause.right.value}`);
-        singleSourceClauses.push({ clause, off });
+      if (clause.type === "source" && !clause.left?.sequence && clause.operator === "=") {
+        singleSourceClauses.push({ clause, off: clause.left.offset });
       } else {
         otherClauses.push(clause);
       }
@@ -230,16 +209,14 @@
     const rows = [];
     if (singleSourceClauses.length > 0) {
       singleSourceClauses.sort((a, b) => (a.off ?? 999) - (b.off ?? 999));
-      const parts = singleSourceClauses.map(({ clause, off }) =>
-        `${Number.isInteger(off) ? `Block ${off + 1}` : formatBlockRef(clause.left, anchorsById)}: ${sourceLabel(clause.right.value)}`,
-      );
+      const parts = singleSourceClauses.map(({ clause }) => formatConstraint(clause, anchorsById, featureLabel));
       rows.push({
         key: `group:source:${singleSourceClauses.map((x) => x.clause.id).join(",")}`,
         kind: "source-group",
         feature: "source",
-        badge: "Source",
+        badge: featureLabel("source"),
         ids: singleSourceClauses.map((x) => x.clause.id),
-        text: parts.join(", "),
+        text: `Required writer for ${blockCount(parts.length)}`, details: parts,
       });
     }
 
@@ -248,67 +225,97 @@
         key: `clause:${clause.id}`,
         kind: clause.type === "ratio" ? "ratio" : "constraint",
         feature: clause.feature_id,
-        badge: featureStyleMap[clause.feature_id]?.label ?? clause.type,
+        badge: clause.type === "session-position" && clause.feature_id === "time" ? "Start time" : featureLabel(clause.feature_id),
         clause,
         ids: [clause.id],
-        text: clause.type === "ratio" ? "" : formatConstraint(clause, anchorsById, explanations),
+        text: clause.type === "ratio" ? "" : formatConstraint(clause, anchorsById, featureLabel),
+        details: clause.type === "ratio" ? [] : [explanations.get(clause.id)].filter(Boolean),
       });
     }
 
-    // Surface fixed-position anchor predicates that actively filter candidates if not already covered above.
-    const fixedAnchors = [];
-    for (const anchor of draft.span?.anchors ?? []) {
-      if (!Number.isInteger(anchor?.offset) || !anchor?.predicate) continue;
-      const isSourceEq = anchor.predicate.feature_id === "source" && anchor.predicate.operator === "=";
-      const coveredBySeq = isSourceEq && sequenceSources.some((seq) => seq[anchor.offset] === anchor.predicate.value);
-      if (isSourceEq && (coveredBySeq || coveredSourceOffsets.has(`${anchor.offset}:${anchor.predicate.value}`))) {
-        continue;
-      }
-      fixedAnchors.push({
-        id: anchor.id,
-        feature: anchor.predicate.feature_id,
-        badge: featureStyleMap[anchor.predicate.feature_id]?.label ?? "Fixed",
-        text: isSourceEq
-          ? `Block ${anchor.offset + 1} is ${sourceLabel(anchor.predicate.value)}`
-          : `Block ${anchor.offset + 1}: ${formatPredicate(anchor.predicate)}`,
-      });
-    }
-
-    return { rows, fixedAnchors };
+    return rows;
   })();
 
+  $: hasWholePatternFilter = (draft?.constraints ?? []).some(
+    (c) => c.type === "count" || c.type === "aggregate" || c.type === "trend",
+  );
+
+  function blockCount(min, max = min) {
+    return min === max ? `${min} ${min === 1 ? "block" : "blocks"}` : `${min}–${max} blocks`;
+  }
+
+  $: ranking = specWeights(draft, featureCatalog, 1);
+  const rankingSuffix = (attr) => attr.expected?.trend ? " trend" : attr.scope.window ? " (whole pattern)" : "";
+  $: canUndoWeights = Boolean(weightState?.canUndo);
   $: rankingGroups = (() => {
-    if (!draft) return [];
-    const weights = weightsFromSpec(draft);
+    const useOverride = Boolean(weightState?.weights?.length && (!ranking.isFallback || weightState.isFeedbackActive));
+    const attributes = useOverride && weightState.attributes?.length === weightState.weights.length
+      ? weightState.attributes
+      : ranking.attributes;
+    const isFallback = ranking.isFallback && !(useOverride && weightState.isFeedbackActive);
+    if (isFallback) return [];
+    const activeWeights = useOverride && weightState.weights.length === attributes.length
+      ? weightState.weights
+      : ranking.weights;
+    const activeLocked = weightState?.locked ?? [];
     const grouped = new Map();
-    for (const attr of draft.attributes ?? []) {
-      const key = attributeToRankingKey(attr);
-      if (!key) continue;
-      if (!grouped.has(key)) grouped.set(key, []);
-      grouped.get(key).push(attr);
-    }
-    const order = ["s", "p", "sem", "tr"];
-    const items = [];
-    for (const key of order) {
-      const attrs = grouped.get(key);
-      if (!attrs || attrs.length === 0) continue;
-      const priorities = new Set(attrs.map((a) => a.priority));
-      const priority = priorities.has("primary") ? "primary" : "secondary";
-      const meta = RANK_KEY_META[key];
-      items.push({
-        key,
-        label: meta.label,
-        feature: meta.feature,
-        priority,
+    attributes.forEach((attr, idx) => {
+      const feature = attr.feature_id;
+      const suffix = feature === "source" ? "" : rankingSuffix(attr);
+      const key = `${feature}:${suffix}`;
+      const label = feature === "source" ? "Writer order" : featureLabel(feature);
+      const timing = feature === "time" ? " (share of writing time)" : "";
+      const group = grouped.get(key) ?? {
+        key, feature, label: `${label}${timing}${suffix}`,
+        ids: [], indices: [], priorities: new Set(), units: 0, weight: 0, lockedCount: 0, details: [],
+      };
+      group.ids.push(attr.id);
+      group.indices.push(idx);
+      group.priorities.add(attr.priority);
+      // specWeights normalizes 2:1 priority units; use integers for exact ties.
+      group.units += attr.priority === "primary" ? 2 : 1;
+      group.weight += Number(activeWeights[idx]) || 0;
+      if (activeLocked[idx]) group.lockedCount++;
+      const where = attr.expected?.trend || attr.scope.window ? "Whole pattern" : formatBlockRef(attr.scope, anchorsById, true);
+      const metric = label + (attr.expected?.trend ? " trend" : attr.scope.window ? " average" : "");
+      const who = attr.scope.source ? ` (${sourceLabel(attr.scope.source)} blocks only)` : "";
+      group.details.push(feature === "source" ? "Writer order close to your selection" : `${where}: ${metric} close to your selection${who}`);
+      grouped.set(key, group);
+    });
+    const totalWeight = [...grouped.values()].reduce((sum, group) => sum + group.weight, 0);
+    const totalUnits = [...grouped.values()].reduce((sum, group) => sum + group.units, 0);
+    const rows = [...grouped.values()].map(({ priorities, units, lockedCount, ...group }) => {
+      const exactPct = totalWeight > 0 ? (group.weight * 100) / totalWeight : (units * 100) / (totalUnits || 1);
+      const weightPct = Math.floor(exactPct + 1e-9);
+      return {
+        ...group,
+        priority: priorities.has("primary") ? "primary" : "secondary",
         mixed: priorities.size > 1,
-        weightPct: Math.round((weights[key] ?? 0) * 100),
-        count: attrs.length,
-      });
-    }
-    // Primary rows first for faster scanning.
-    items.sort((a, b) => (a.priority === b.priority ? 0 : a.priority === "primary" ? -1 : 1));
-    return items;
+        locked: group.indices.length > 0 && lockedCount === group.indices.length,
+        weightPct,
+        remainder: exactPct - weightPct,
+      };
+    }).sort((a, b) => Number(b.priority === "primary") - Number(a.priority === "primary"));
+    const remaining = 100 - rows.reduce((sum, row) => sum + row.weightPct, 0);
+    for (const row of [...rows].sort((a, b) => b.remainder - a.remainder).slice(0, Math.max(0, remaining))) row.weightPct++;
+    return rows;
   })();
+
+  function handleManualWeightInput(group, event) {
+    if (disabled || group.locked) return;
+    const input = event.currentTarget;
+    const raw = input.value.trim();
+    const pct = Number(raw);
+    if (raw === "" || !Number.isFinite(pct) || pct < 0 || pct > 100) {
+      input.value = String(group.weightPct);
+      return;
+    }
+    dispatch("weightEdit", { indices: group.indices, value: pct / 100 });
+    tick().then(() => {
+      const updated = rankingGroups.find((g) => g.key === group.key);
+      if (updated) input.value = String(updated.weightPct);
+    });
+  }
 
   export let exp_result = {
     explanations: [],
@@ -465,8 +472,13 @@
   <div class="spec-panel" aria-label="Pattern specification">
     <div class="spec-header">
       <span class="spec-title">
-        Pattern Rules ({draft.span?.min_blocks ?? "?"} blocks)
+        Pattern rules ({blockCount(draft.span.min_blocks, draft.span.max_blocks)})
       </span>
+      <label class="nearby-lengths" title="Also match windows one block shorter or longer than your selection.">
+        <input type="checkbox" checked={draft.span.min_blocks !== draft.span.max_blocks} {disabled}
+          on:change={changeLengths} />
+        Allow nearby lengths
+      </label>
       {#if isEdited}
         <span class="edited-pill">Changed (click Search)</span>
       {/if}
@@ -481,12 +493,35 @@
       </div>
     {/if}
 
+    {#if draft.span.anchors.length}
+      <div class="spec-section">
+        <div class="section-label">Events</div>
+        {#each draft.span.anchors as event (event.id)}
+          <div class="spec-row"><div class="spec-body">
+            {formatEvent(event, anchorsById, featureLabel)}
+            <div class="spec-details">Found in each result, in this order.</div>
+          </div></div>
+        {/each}
+      </div>
+    {/if}
+    {#if draft.span.gaps.length}
+      <div class="spec-section">
+        <div class="section-label">Between events</div>
+        {#each draft.span.gaps as gap}
+          <div class="spec-row"><div class="spec-body">
+            {blockCount(gap.min_blocks, gap.max_blocks)} between {formatBlockRef({ anchor_id: gap.left }, anchorsById)} and {formatBlockRef({ anchor_id: gap.right }, anchorsById)}
+            {#if !gap.constrain_intermediate && hasWholePatternFilter}<div class="spec-details">Blocks in between, other than the events, are not counted by the whole-pattern filters (counts, totals, trends).</div>{/if}
+          </div></div>
+        {/each}
+      </div>
+    {/if}
+
     <div class="spec-section">
       <div class="section-label">Filters</div>
-      {#if filterView.rows.length === 0 && filterView.fixedAnchors.length === 0}
+      {#if filterView.length === 0}
         <div class="empty-note">No filters applied.</div>
       {:else}
-        {#each filterView.rows as row (row.key)}
+        {#each filterView as row (row.key)}
           <div class="spec-row" data-constraint-type={row.clause?.type ?? "source"}>
             <span
               class="feature-badge"
@@ -500,13 +535,14 @@
                 {@const pending = pendingIds.includes(clause.id)}
                 {@const options = [...new Set([clause.right?.value, ...(clause.right?.alternatives ?? [])].filter(Number.isFinite))]}
                 <span class="ratio-line">
-                  {formatBlockRef(clause.left?.numerator, anchorsById)}
-                  {formatOp(clause.operator)}
+                  <span>{formatBlockRef(clause.left?.numerator, anchorsById, true)}
+                  {pending && clause.operator === "=" ? "compared with" : formatOp(clause.operator)}
+                  {pending ? formatFeatureRef(clause.left?.denominator, clause.feature_id, anchorsById, featureLabel) : ""}</span>
                   {#if customRatioId === clause.id}
                     <form class="inline-ratio-form" on:submit|preventDefault={() => applyCustomRatio(clause.id)}>
                       <input
                         class="ratio-input"
-                        aria-label={`Custom multiplier for ${clause.id}`}
+                        aria-label="Custom multiplier"
                         type="number"
                         min="0"
                         step="any"
@@ -522,7 +558,7 @@
                     <select
                       class="teal-select"
                       class:pending-select={pending}
-                      aria-label={`Multiplier for ${clause.id}`}
+                      aria-label="Multiplier"
                       disabled={disabled}
                       value={pending ? "" : String(clause.right?.value ?? "")}
                       on:change={(event) => handleRatioSelect(clause.id, event)}
@@ -536,22 +572,21 @@
                       <option value="__custom__">Custom…</option>
                     </select>
                   {/if}
-                  {formatFeatureRef(clause.left?.denominator, clause.feature_id, anchorsById)}
+                  {pending ? "" : formatFeatureRef(clause.left?.denominator, clause.feature_id, anchorsById, featureLabel)}
                 </span>
-                {#if pending}
-                  <span class="pending-pill">
-                    {clause.operator === "=" ? "Pick a multiplier to apply" : "Direction only (pick a multiplier)"}
-                  </span>
+                {#if pending && clause.operator === "="}
+                  <div class="spec-details"><span class="pending-pill">Not applied until you pick a multiplier</span></div>
                 {/if}
               {:else}
                 {row.text}
               {/if}
+              {#each row.details as detail}<div class="spec-details">{detail}</div>{/each}
             </div>
             <button
               type="button"
               class="remove-chip"
               disabled={disabled}
-              aria-label={`Remove constraint ${row.ids.join(", ")}`}
+              aria-label="Remove filter"
               title="Remove filter"
               on:click={() => removeConstraints(row.ids)}
             >
@@ -559,25 +594,29 @@
             </button>
           </div>
         {/each}
-        {#each filterView.fixedAnchors as anchor (anchor.id)}
-          <div class="spec-row fixed-row">
-            <span
-              class="feature-badge"
-              style="background: {featureStyleMap[anchor.feature]?.bg ?? '#eef2f5'}; color: {featureStyleMap[anchor.feature]?.color ?? '#334155'};"
-            >
-              {anchor.badge}
-            </span>
-            <div class="spec-body">{anchor.text}</div>
-            <span class="fixed-tag" title="Fixed block check from anchor">Fixed</span>
-          </div>
-        {/each}
       {/if}
     </div>
 
     <div class="spec-section">
-      <div class="section-label">Ranking Weights</div>
+      <div class="section-header">
+        <div class="section-label">Ranking</div>
+        {#if canUndoWeights}
+          <button
+            type="button"
+            class="ghost-mini-btn"
+            {disabled}
+            title="Restore previous ranking weights"
+            on:click={() => dispatch("weightUndo")}
+          >
+            Undo
+          </button>
+        {/if}
+      </div>
       {#if rankingGroups.length === 0}
-        <div class="empty-note">Equal weights (25% each).</div>
+        {@const names = ranking.attributes.map((attr) => featureLabel(attr.feature_id) + rankingSuffix(attr))}
+        <div class="empty-note">{names.length
+          ? `No ranking rules: results are ranked by ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`}, equally.`
+          : "No ranking rules: results are shown in their original order."}</div>
       {:else}
         {#each rankingGroups as group (group.key)}
           <div class="spec-row rank-row">
@@ -588,35 +627,73 @@
               {group.label}
             </span>
             <div class="rank-meta">
-              <span class="weight-pct">{group.weightPct}%</span>
-              {#if group.mixed}
-                <span class="mixed-tag" title="Underlying block attributes had mixed priorities; click to unify">Mixed</span>
+              {#if rankingGroups.length === 1}
+                <span class="weight-pct">{group.weightPct}%</span>
+              {:else}
+                <span class="weight-pct">
+                  <input
+                    type="number"
+                    class="weight-input"
+                    aria-label={`Weight for ${group.label}`}
+                    title="Share of the ranking score; edit to change it"
+                    min="0"
+                    max="100"
+                    step="1"
+                    disabled={disabled || group.locked}
+                    value={group.weightPct}
+                    on:change={(e) => handleManualWeightInput(group, e)}
+                  />%
+                </span>
+                <label
+                  class="weight-lock-label"
+                  title="Keep this weight fixed when results are marked ✓/× or other weights are edited"
+                >
+                  <input
+                    type="checkbox"
+                    class="weight-lock-checkbox"
+                    aria-label={`Lock weight for ${group.label}`}
+                    title="Keep this weight fixed when results are marked ✓/× or other weights are edited"
+                    checked={group.locked}
+                    {disabled}
+                    on:change={(e) => dispatch("weightLock", { indices: group.indices, locked: e.currentTarget.checked })}
+                  />
+                  <svg class="lock-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                    {#if group.locked}
+                      <path fill="currentColor" d="M4.5 7V5a3.5 3.5 0 1 1 7 0v2h.5A1.5 1.5 0 0 1 13.5 8.5v5A1.5 1.5 0 0 1 12 15H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 7h.5Zm1.5 0h4V5a2 2 0 1 0-4 0v2Z"/>
+                    {:else}
+                      <path fill="currentColor" d="M10.5 5a2 2 0 0 0-4 0v2H12a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 12 15H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 7h1V5a3.5 3.5 0 0 1 6.9-.8l-1.4.35A2 2 0 0 0 10.5 5Z"/>
+                    {/if}
+                  </svg>
+                </label>
               {/if}
             </div>
-            <div class="priority-segment" role="group" aria-label={`Priority for ${group.label}`}>
-              <button
-                type="button"
-                class="seg-btn"
-                class:active={group.priority === "primary"}
-                disabled={disabled}
-                aria-pressed={group.priority === "primary"}
-                title="Set Primary ranking priority (2× weight)"
-                on:click={() => setGroupPriority(group.key, "primary")}
-              >
-                Primary
-              </button>
-              <button
-                type="button"
-                class="seg-btn"
-                class:active={group.priority === "secondary"}
-                disabled={disabled}
-                aria-pressed={group.priority === "secondary"}
-                title="Set Secondary ranking priority (1× weight)"
-                on:click={() => setGroupPriority(group.key, "secondary")}
-              >
-                Secondary
-              </button>
-            </div>
+            {#if !ranking.isFallback}
+              <div class="priority-segment" role="group" aria-label={`Priority for ${group.label}`}>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  class:active={!group.mixed && group.priority === "primary"}
+                  disabled={disabled}
+                  aria-pressed={!group.mixed && group.priority === "primary"}
+                  title="Set Primary ranking priority (2× weight)"
+                  on:click={() => setGroupPriority(group, "primary")}
+                >
+                  Primary
+                </button>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  class:active={!group.mixed && group.priority === "secondary"}
+                  disabled={disabled}
+                  aria-pressed={!group.mixed && group.priority === "secondary"}
+                  title="Set Secondary ranking priority (1× weight)"
+                  on:click={() => setGroupPriority(group, "secondary")}
+                >
+                  Secondary
+                </button>
+              </div>
+            {/if}
+            <div class="rank-details">{#each group.details as detail}<div class="spec-details">{detail}</div>{/each}</div>
           </div>
         {/each}
       {/if}
@@ -631,40 +708,16 @@
       </div>
     {/if}
 
-    <details class="spec-details">
-      <summary>Details</summary>
-      <div class="details-body">
-        {#if draft.explanations?.length}
-          <div class="details-heading">Model explanations</div>
-          {#each draft.explanations as entry}
-            <div class="details-item"><code>{entry.target_id}</code>: {entry.text}</div>
-          {/each}
-        {/if}
-        {#if draft.span?.anchors?.length}
-          <div class="details-heading">Anchors (fixed window)</div>
-          {#each draft.span.anchors as anchor (anchor.id)}
-            <div class="details-item">
-              <code>{anchor.id}</code> checks at {Number.isInteger(anchor.offset) ? `Block ${anchor.offset + 1}` : "unbound block"}; selector
-              <code>{anchor.selector}</code>{anchor.after ? ` (after ${anchor.after})` : ""} is not used in candidate search yet.
-            </div>
-          {/each}
-        {/if}
-        {#if draft.span?.gaps?.length}
-          <div class="details-heading">Gaps (not applied in fixed window)</div>
-          {#each draft.span.gaps as gap}
-            <div class="details-item">
-              <code>{gap.left}</code> → <code>{gap.right}</code> ({gap.min_blocks}–{gap.max_blocks} blocks) is not used in search yet.
-            </div>
-          {/each}
-        {/if}
-        {#if draft.assumptions?.length}
-          <div class="details-heading">Assumptions</div>
+    {#if draft.assumptions?.length}
+      <div class="notes-box">
+        <div class="details-heading">Notes</div>
+        <ul class="details-body">
           {#each draft.assumptions as note}
-            <div class="details-item">{note}</div>
+            <li>{note}</li>
           {/each}
-        {/if}
+        </ul>
       </div>
-    </details>
+    {/if}
   </div>
 {:else if exp_result?.explanations?.length}
   <div class="explanation-container">
@@ -742,6 +795,7 @@
 
   .spec-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
@@ -754,6 +808,15 @@
     color: #137a7f;
     letter-spacing: 0.01em;
   }
+
+  .nearby-lengths {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+  }
+
+  .nearby-lengths input { accent-color: #137a7f; }
 
   .edited-pill {
     font-size: 11px;
@@ -811,10 +874,6 @@
 
   .spec-row:hover {
     background: #f1f5f9;
-  }
-
-  .fixed-row {
-    background: #f8fafc;
   }
 
   .spec-body {
@@ -919,40 +978,75 @@
     color: #b91c1c;
   }
 
-  .fixed-tag {
-    font-size: 11px;
-    font-weight: 600;
-    color: #64748b;
-    background: #e2e8f0;
-    border-radius: 999px;
-    padding: 1px 7px;
-    white-space: nowrap;
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
 
   .rank-row {
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
   }
+
+  .rank-details { grid-column: 1 / -1; }
 
   .rank-meta {
     flex: 1;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
   }
 
   .weight-pct {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
     font-size: 12px;
     font-weight: 600;
     color: #334155;
   }
 
-  .mixed-tag {
-    font-size: 10px;
+  .weight-input {
+    width: 50px;
+    font-size: 12px;
     font-weight: 600;
-    color: #92400e;
-    background: #fef3c7;
-    border-radius: 999px;
-    padding: 1px 6px;
+    padding: 1px 4px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    color: #334155;
+    background: #ffffff;
+    font-family: inherit;
+    text-align: right;
+  }
+
+  .weight-input:focus {
+    border-color: #137a7f;
+    outline: none;
+  }
+
+  .weight-input:disabled {
+    background: #f1f5f9;
+    color: #94a3b8;
+  }
+
+  .weight-lock-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+    color: #64748b;
+  }
+
+  .weight-lock-checkbox {
+    margin: 0;
+    accent-color: #137a7f;
+    cursor: pointer;
+  }
+
+  .lock-icon {
+    display: block;
   }
 
   .priority-segment {
@@ -1009,7 +1103,7 @@
     color: #92400e;
   }
 
-  .spec-details {
+  .notes-box {
     font-size: 12px;
     color: #475569;
     background: #f8fafc;
@@ -1018,15 +1112,9 @@
     padding: 6px 8px;
   }
 
-  .spec-details summary {
-    cursor: pointer;
-    font-weight: 600;
-    color: #475569;
-    user-select: none;
-  }
-
   .details-body {
-    margin-top: 6px;
+    margin: 6px 0 0;
+    padding-left: 20px;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -1041,17 +1129,10 @@
     margin-top: 4px;
   }
 
-  .details-item {
+  .spec-details {
     font-size: 11.5px;
     color: #475569;
     word-wrap: break-word;
-  }
-
-  .details-item code {
-    background: #e2e8f0;
-    border-radius: 3px;
-    padding: 0 4px;
-    font-size: 11px;
   }
 
   .explanation-container {

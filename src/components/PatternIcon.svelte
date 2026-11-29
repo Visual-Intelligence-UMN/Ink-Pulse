@@ -1,6 +1,6 @@
 <script>
   import { createEventDispatcher } from 'svelte';
-  
+
   export let pattern;
   export let isActive = false;
   // Dataset currently open; patterns from other datasets are shown with a badge.
@@ -8,21 +8,21 @@
   $: foreign = currentDataset != null && pattern.dataset !== currentDataset;
 
   const dispatch = createEventDispatcher();
-  
+
   function handleClick() {
     dispatch('click', { pattern });
   }
-  
+
   function handleContextMenu(event) {
     event.preventDefault();
     dispatch('contextmenu', { pattern, event });
   }
-  
+
   function getDisplayText(name) {
     if (!name) return '?';
     return name.length <= 2 ? name.toUpperCase() : name.slice(0, 2).toUpperCase();
   }
-  
+
 
   function getAverageScore(pattern) {
     if (!pattern.pattern || pattern.pattern.length === 0) return 0;
@@ -31,8 +31,8 @@
   }
 </script>
 
-<div 
-  class="pattern-icon" 
+<div
+  class="pattern-icon"
   class:active={isActive}
   class:foreign
   style="background-color: {pattern.color}"

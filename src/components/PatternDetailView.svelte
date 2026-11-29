@@ -8,6 +8,7 @@
   // import OverallSemScoreChart from './overallSemScoreChart.svelte';
   import FeatureChart from "./featureChart.svelte";
   import PatternChartPreview from "./patternChartPreview.svelte";
+  import { formatDistance } from "../lib/specSearch.js";
 
   export let pattern;
   export let sessions;
@@ -82,6 +83,7 @@
   }
 
   function findPatternByKey(key) {
+    if (!key) return;
     const [id, dataset] = key.split("::");
     return searchPatternSet.find((p) => p.id === id && p.dataset === dataset);
   }
@@ -129,6 +131,13 @@
   }
 
   $: patternSessions = pattern?.pattern || [];
+  $: savedThreshold = pattern?.reproducibility?.threshold ?? pattern?.threshold ?? pattern?.artifact?.threshold;
+  $: savedSessionDistances = pattern?.reproducibility?.sessionBestDistances ?? pattern?.artifact?.sessionBestDistances ?? null;
+  const sessionBestDistance = (sessionData) =>
+    Number.isFinite(sessionData?.bestDistance)
+      ? sessionData.bestDistance
+      : savedSessionDistances?.[sessionData?.sessionId];
+  $: hasSessionDistances = patternSessions.some((s) => Number.isFinite(sessionBestDistance(s)));
 
   // The natural-language input the pattern was searched with.
   $: specInput = pattern?.searchSpec?.userInput || "";
@@ -165,6 +174,7 @@
     normalizeName(p.name) + (p.dataset !== pattern.dataset ? ` (${p.dataset})` : "");
   $: {
     if (
+      selectedIdDataset &&
       !filteredPatterns.find(
         (p) => `${p.id}::${p.dataset}` === selectedIdDataset,
       )
@@ -197,6 +207,13 @@
     </div>
     <div class="pattern-stats">
       <span> {patternSessions.length} sessions</span>
+      {#if pattern?.searchSpec?.mode === "spec" || Number.isFinite(savedThreshold)}
+        <span>
+          Distance threshold τ: {Number.isFinite(savedThreshold)
+            ? formatDistance(savedThreshold)
+            : "not recorded (saved without a threshold)"}
+        </span>
+      {/if}
       <span
         >📅 Created: {pattern?.metadata?.createdAt
           ? new Date(pattern.metadata.createdAt).toLocaleDateString()
@@ -229,24 +246,25 @@
   </div>
 
   <div class="pattern-item">
+    {#if pattern?.searchDetail}
     <div class="pattern-header">
       <h5 style="margin: 0 0 4px 0;">Dataset: {pattern?.dataset}</h5>
     </div>
     <div class="pattern-header">
-      <h5 style="margin: 0 0 4px 0;">Session: {pattern.searchDetail.sessionId.slice(0, 4)}</h5>
+      <h5 style="margin: 0 0 4px 0;">Session: {pattern.searchDetail.sessionId?.slice(0, 4) ?? ""}</h5>
     </div>
     <div class="pattern-details">
       <div>
-        Semantic Change: {pattern.searchDetail.dataRange.scRange.min.toFixed(2)}
-        - {pattern.searchDetail.dataRange.scRange.max.toFixed(2)}
+        Semantic Change: {pattern.searchDetail.dataRange?.scRange?.min?.toFixed(2) ?? "—"}
+        - {pattern.searchDetail.dataRange?.scRange?.max?.toFixed(2) ?? "—"}
       </div>
       <div>
-        Progress Range: {pattern.searchDetail.dataRange.progressRange.min.toFixed(
+        Progress Range: {pattern.searchDetail.dataRange?.progressRange?.min?.toFixed(
           2,
-        )}% - {pattern.searchDetail.dataRange.progressRange.max.toFixed(2)}%
+        ) ?? "—"}% - {pattern.searchDetail.dataRange?.progressRange?.max?.toFixed(2) ?? "—"}%
       </div>
       <div>
-        Counts: {pattern.searchDetail.count}
+        Counts: {pattern.searchDetail.count ?? "—"}
       </div>
     </div>
     <div style="display: flex; gap: 10px; align-items: flex-start;">
@@ -369,6 +387,9 @@
         </div>
       </div> -->
     </div>
+    {:else}
+      <div class="pattern-details">Detail unavailable</div>
+    {/if}
     <slot name="refine" />
   </div>
 
@@ -446,6 +467,9 @@
       <thead>
         <tr>
           <th style="width: 100%">Activity</th>
+          {#if hasSessionDistances}
+            <th style="white-space: nowrap;">Best Distance</th>
+          {/if}
         </tr>
         <tr> </tr>
       </thead>
@@ -463,12 +487,19 @@
                 highlightPatterns={sessionData.pattern_indices || null}
               />
             </td>
+            {#if hasSessionDistances}
+              <td class="distance-cell">
+                {#if Number.isFinite(sessionBestDistance(sessionData))}
+                  d = {formatDistance(sessionBestDistance(sessionData))}
+                {/if}
+              </td>
+            {/if}
           </tr>
         {/each}
 
         {#if patternSessions.length === 0}
           <tr>
-            <td colspan="1" class="empty-state">
+            <td colspan={hasSessionDistances ? 2 : 1} class="empty-state">
               No sessions found in this pattern
             </td>
           </tr>
@@ -607,6 +638,14 @@
 
   .activity-cell {
     vertical-align: top;
+  }
+
+  .distance-cell {
+    vertical-align: middle;
+    white-space: nowrap;
+    padding: 0 16px;
+    font-size: 13px;
+    color: #5f6368;
   }
 
   .empty-state {

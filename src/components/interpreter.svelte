@@ -11,15 +11,15 @@
     PROVIDERS,
     BEDROCK_MODEL,
   } from "../lib/chat.js";
-  import { FEATURE_CATALOG } from "../lib/featureCatalog.js";
   import {
     SPEC_SYSTEM_PROMPT,
     buildInterpreterInput,
     convertPatternToSignal,
     convertChartBlocksToCatalogBlocks,
     hashPrompt,
+    interpretWithRepair,
   } from "../lib/interpreterPrompt.js";
-  import { validateSpec, bindAnchors } from "../lib/patternSpec.js";
+  import { bindAnchors } from "../lib/patternSpec.js";
   import { pendingRatioIds, USE_SPEC_INTERPRETER } from "../lib/specSearch.js";
 
   let provider = loadProvider();
@@ -33,6 +33,10 @@
   let isEditingKey = false;
 
   export let isTest = false;
+  export let featureCatalog;
+  export let getCatalogToken;
+  export let xAxisField = "progress";
+  export let yAxisField = "semantic_change";
   // Prefills the description box, e.g. when re-using a saved pattern.
   export let initialInput = "";
   inputMessage = initialInput;
@@ -470,43 +474,46 @@
   async function handleSendMessage() {
     if (inputMessage.trim() === "") return;
     const useSpec = USE_SPEC_INTERPRETER && !isTest;
-    if (useSpec && specPending) return;
+    const catalogToken = useSpec ? getCatalogToken() : null;
+    if (useSpec && (!catalogToken || specPending)) return;
     // if (!useSpec) console.log("Sending message:", inputMessage);
     try {
       if (useSpec) {
+        const catalog = featureCatalog;
         specError = "";
         specPending = true;
-        dispatch("specState", { reference: rawPatternBlocks, pending: true });
+        dispatch("specState", { reference: rawPatternBlocks, catalogToken, pending: true });
         const userInput = inputMessage;
         const { blocks: catalogBlocks, sessionContext } =
           convertChartBlocksToCatalogBlocks(rawPatternBlocks, wholePatternBlocks);
         const request = buildInterpreterInput(
           userInput,
           catalogBlocks,
-          FEATURE_CATALOG,
-          { sessionContext },
+          catalog,
+          {
+            sessionContext,
+            selectionView: { x_axis: xAxisField, y_axis: yAxisField },
+          },
         );
-        const raw = await sendMessageToAPI(userInput, request);
-
-        const parsed = JSON.parse(raw);
-        const validation = validateSpec(parsed, {
-          catalog: FEATURE_CATALOG,
-          referenceLength: catalogBlocks.length,
-        });
-        if (!validation.ok) {
-          throw new Error(`Invalid pattern spec: ${validation.errors.join("; ")}`);
-        }
-        const bound = bindAnchors(parsed, catalogBlocks);
+        const key = apiKey, requestProvider = provider;
+        const send = (prompt, payload) => sendChat(prompt, payload, key, undefined, requestProvider);
+        const response = await send(SPEC_SYSTEM_PROMPT, request);
+        if (catalogToken !== getCatalogToken()) return;
+        const revised = await interpretWithRepair({ response, catalog, blockCount: catalogBlocks.length, send });
+        if (catalogToken !== getCatalogToken()) return;
+        if (revised.error) throw new Error(revised.error);
+        const bound = bindAnchors(revised.spec, catalogBlocks);
         if (!bound.ok) {
           throw new Error(`Anchor binding failed: ${bound.errors.join("; ")}`);
         }
         dispatch("specState", {
           reference: rawPatternBlocks,
+          catalogToken,
           draft: bound.spec,
-          pendingIds: pendingRatioIds(bound.spec, catalogBlocks, sessionContext),
+          pendingIds: pendingRatioIds(bound.spec, catalogBlocks, sessionContext, catalog),
           userInput,
           llmRequest: request,
-          llmResponse: raw,
+          llmResponse: revised.llmResponse,
           systemPromptHash: SYSTEM_PROMPT_HASH,
         });
         return;
@@ -543,8 +550,9 @@
       sendParsedFilters();
     } catch (err) {
       if (useSpec) {
+        if (catalogToken !== getCatalogToken()) return;
         specError = err.message;
-        dispatch("specState", { reference: rawPatternBlocks });
+        dispatch("specState", { reference: rawPatternBlocks, catalogToken });
       } else {
         console.error("Send failed:", err);
         result = { explanations: err.message, filters: [] };

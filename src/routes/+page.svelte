@@ -38,7 +38,15 @@
     computeRankingStats,
     blocksOf,
     hasActiveWeights,
-    weightsFromSpec,
+    computeSpecStats,
+    rankSpecCandidates,
+    specSessionSpan,
+    specAttributeDistances,
+    specWeights,
+    updateFeedbackWeights,
+    applyGroupManualWeight,
+    pushWeightHistory,
+    popWeightHistory,
     initialWeights,
     restoreWeights,
     updateWeights,
@@ -55,18 +63,23 @@
   import sourceColorManager from "../components/sourceColorManager.js";
   import ColorSettingsPanel from "../components/ColorSettingsPanel.svelte";
   import ExplanationList from "../components/explanationList.svelte";
-  import { convertChartBlocksToCatalogBlocks, hashPrompt } from "$lib/interpreterPrompt.js";
-  import { loadApiKey, sendChat } from "$lib/chat.js";
-  import { FEATURE_CATALOG } from "$lib/featureCatalog.js";
   import {
     REFINE_SYSTEM_PROMPT,
+    SPEC_PROMPT_HASH,
+    DEFAULT_FEATURE_CATALOG_CSV,
     buildRefineInput,
-    resolveRefineResponse,
+    convertChartBlocksToCatalogBlocks,
+    describeSpecChanges,
+    hashPrompt,
+    loadFeatureCatalog,
+    refineWithRepair,
     validateRefineSpec,
-  } from "$lib/refinePrompt.js";
+  } from "$lib/interpreterPrompt.js";
+  import { bindAnchors, buildSegmentTable, dropConstraintOnlyAttributes, estimateSpecSearchCost, mergeOverlappingWindows, requiredTurnOrder, runSpecSql, specCompatibility, specSearchValidationMessage } from "$lib/patternSpec.js";
+  import { loadApiKey, loadProvider, sendChat, BEDROCK_MODEL } from "$lib/chat.js";
   import {
     createSpecRerankRunner,
-    findSpecSegments,
+    DEFAULT_SEGMENTATION,
     makeSpecSearchRecord,
     prioritySignature,
     attributeIdsSignature,
@@ -74,7 +87,6 @@
     checkSpecCompatibility,
     selectSearchMode,
     shouldRerankSpec,
-    specRankingChecks,
     USE_SPEC_INTERPRETER,
   } from "$lib/specSearch.js";
 
@@ -82,12 +94,18 @@
   let specRankState = null;
   let feedbackRankState = null;
   let lastSearchedFilterSig = null;
-  const filterSignature = (interp) =>
-    interp?.draft ? JSON.stringify({ c: interp.draft.constraints, p: interp.pendingIds ?? [] }) : null;
+  const tooManyWindows = "This pattern allows too many window lengths to search. Narrow the length range.";
+  const filterSignature = (interp) => {
+    if (!interp?.draft) return null;
+    const { constraints, span } = interp.draft;
+    return JSON.stringify({ constraints, pending: interp.pendingIds ?? [], span: {
+      ...span, anchors: span.anchors.map(({ id, selector, after, predicate }) => ({ id, selector, after, predicate })),
+    } });
+  };
   let isReranking = false;
   $: isRankingBusy = isSearch === 1 || isReranking;
-  const specRerankRunner = createSpecRerankRunner((vectors, refVector, nextWeights) =>
-    calculateRankAuto(vectors, refVector, 4, 100, nextWeights, true),
+  const specRerankRunner = createSpecRerankRunner((draft, { candidates, referenceBlocks, options, weightsOverride }) =>
+    rankSpecCandidates(candidates, referenceBlocks, draft, weightsOverride ? { ...options, weights: weightsOverride } : options),
   );
   $: specEnabled = USE_SPEC_INTERPRETER && !isTest;
 
@@ -265,6 +283,10 @@
   let refineMessage = "";
   let refineError = "";
   let refineRequest = null;
+  let refineApply = null;
+  let refinePreview = null;
+  let refineNumber = 0;
+  $: discardStaleRefine(selectedPatternForDetail, selectedDataset, refineText, catalogToken, refineNumber, currentView);
   let activePatternId = null;
 
   // Loading state for pattern import
@@ -312,11 +334,19 @@
   let lastSession = null;
   let datasets = [];
   let selectedDataset = "creative";
+  let catalogToken = null;
+  $: featureCatalog = catalogToken?.catalog ?? [];
+  const getCatalogToken = () => catalogToken;
   let interpretedQuery = null;
   // The last interpreted query (user text, LLM request and answer, explanations, filters, SQL).
   let lastInterpretation = null;
   // How the current search results were produced; set when a search starts, saved with the pattern.
   let searchSpec = null;
+  const isVariableSpecSearch = (record) => record?.mode === "spec" &&
+    record.spec.span.min_blocks !== record.spec.span.max_blocks;
+  const displayedResultCount = (record, results, removed) =>
+    isVariableSpecSearch(record) && removed.size
+      ? results.filter((group) => !removed.has(group[0]?.segmentId)).length : results.length;
 
   // Reset playback state when session changes
   let lastPlaybackSessionId = null;
@@ -383,17 +413,288 @@
   }
 
   let removedResultIds = new Set();
+  let excludedExamples = [];
+  let keptResultIds = new Set();
+  let specWeightState = null;
   // Weights before any feedback plus one entry per deleted result (App. C.3/C.4), so a
-  // saved pattern can replay the exact displayed order. Null once priorities are edited.
+  // saved pattern can replay the exact displayed order. Null once priorities/weights are edited.
   let rankHistory = null;
+  let specRankHistory = null;
+
+  function activeWeightStateFor(
+    reference,
+    rankState = specRankState,
+    weightState = specWeightState,
+    mode = searchSpec?.mode,
+  ) {
+    if (rankState && rankState.reference === reference && mode === "spec") {
+      return {
+        weights: rankState.weights,
+        locked: rankState.locked,
+        canUndo: (rankState.weightHistory?.length ?? 0) > 0,
+        attributes: rankState.attributes,
+        isFeedbackActive: Boolean(rankState.isFeedbackActive),
+      };
+    }
+    if (weightState && weightState.reference === reference) {
+      return {
+        weights: weightState.weights,
+        locked: weightState.locked,
+        canUndo: (weightState.history?.length ?? 0) > 0,
+        attributes: weightState.attributes,
+        isFeedbackActive: Boolean(weightState.isFeedbackActive),
+      };
+    }
+    return null;
+  }
+
+  function getFeedbackDistances(state, ids) {
+    const cache = state?.options?.descriptorCache;
+    if (!cache?.ref || !cache?.rows || !state?.candidateIndexById) return [];
+    const out = [];
+    for (const id of ids) {
+      const idx = state.candidateIndexById.get(id);
+      if (idx !== undefined && cache.rows[idx]) {
+        out.push(specAttributeDistances(cache.rows[idx], cache.ref));
+      }
+    }
+    return out;
+  }
+
+  async function rerankWithFeedbackWeights(nextWeights, restoredOrder = null) {
+    const state = specRankState;
+    if (!state || searchSpec?.mode !== "spec") return;
+    const seq = specRerankRunner.nextSeq();
+    const panel = typeof document !== "undefined" ? document.querySelector(".pattern-panel-content") : null;
+    const savedScrollTop = panel ? panel.scrollTop : null;
+    isReranking = true;
+    isLoadingMore = false;
+    try {
+      const finalScore = rankSpecCandidates(
+        state.candidates,
+        state.referenceBlocks,
+        state.spec,
+        { ...state.options, weights: nextWeights },
+      );
+      if (!specRerankRunner.isCurrent(seq) || specRankState !== state) return;
+      const variable = isVariableSpecSearch(searchSpec);
+      const fullData = Array.isArray(restoredOrder)
+        ? restoredOrder
+            .filter((id) => !removedResultIds.has(id))
+            .map((id) => state.idToData[id])
+            .filter(Boolean)
+        : variable
+          ? mergeOverlappingWindows(finalScore.map(([id]) => state.metadata.get(id)), {
+            spec: state.spec, removedIds: removedResultIds,
+          }).map(({ segmentId }) => state.idToData[segmentId])
+          : finalScore
+            .filter(([segmentId]) => !removedResultIds.has(segmentId))
+            .map(([segmentId]) => state.idToData[segmentId]);
+      searchCount = fullData.length;
+      specRankState = {
+        ...state,
+        distances: new Map(finalScore),
+      };
+      if (fullData.length && get(showResultCount) === 0) {
+        showResultCount.set(Math.min(15, fullData.length));
+      }
+      await patternDataLoad(fullData, Math.max(30, get(showResultCount)), seq);
+      if (panel && savedScrollTop !== null && specRerankRunner.isCurrent(seq)) {
+        await tick();
+        if (specRerankRunner.isCurrent(seq)) {
+          panel.scrollTop = savedScrollTop;
+        }
+      }
+    } finally {
+      if (specRerankRunner.isCurrent(seq)) {
+        isReranking = false;
+      }
+    }
+  }
+
+  function weightsEqual(a, b, eps = 1e-12) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!Number.isFinite(a[i]) || !Number.isFinite(b[i]) || Math.abs(a[i] - b[i]) > eps) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function pushRankHistory(state) {
+    return [
+      ...(state.weightHistory ?? []),
+      {
+        weights: [...state.weights],
+        isFeedbackActive: Boolean(state.isFeedbackActive),
+        keptIds: new Set(state.keptIds ?? []),
+        rejectedIds: new Set(state.rejectedIds ?? []),
+        orderedIds: allSearchResults.map((group) => group[0]?.segmentId).filter(Boolean),
+        showResultCount: get(showResultCount),
+        specRankHistory: specRankHistory
+          ? {
+              initialWeights: [...specRankHistory.initialWeights],
+              steps: specRankHistory.steps.map((s) => ({ ...s, weights: [...s.weights] })),
+            }
+          : null,
+      },
+    ];
+  }
+
+  function popRankHistory(history) {
+    if (!Array.isArray(history) || history.length === 0) {
+      return { snapshot: null, history: [] };
+    }
+    const entry = history[history.length - 1];
+    const nextHistory = history.slice(0, -1);
+    if (Array.isArray(entry)) {
+      return {
+        snapshot: {
+          weights: [...entry],
+          isFeedbackActive: nextHistory.length > 0,
+          keptIds: new Set(),
+          rejectedIds: new Set(),
+          orderedIds: null,
+          showResultCount: null,
+          specRankHistory: null,
+        },
+        history: nextHistory,
+      };
+    }
+    return {
+      snapshot: {
+        weights: [...entry.weights],
+        isFeedbackActive: Boolean(entry.isFeedbackActive),
+        keptIds: new Set(entry.keptIds ?? []),
+        rejectedIds: new Set(entry.rejectedIds ?? []),
+        orderedIds: Array.isArray(entry.orderedIds) ? [...entry.orderedIds] : null,
+        showResultCount: Number.isFinite(entry.showResultCount) ? entry.showResultCount : null,
+        specRankHistory: entry.specRankHistory ?? null,
+      },
+      history: nextHistory,
+    };
+  }
+
+  function toggleKeepPattern(segmentId) {
+    if (searchSpec?.mode !== "spec" || !specRankState || isRankingBusy) return;
+    const nextKept = new Set(keptResultIds);
+    if (nextKept.has(segmentId)) {
+      nextKept.delete(segmentId);
+      specRankState.keptIds.delete(segmentId);
+    } else {
+      nextKept.add(segmentId);
+      specRankState.keptIds.add(segmentId);
+    }
+    keptResultIds = nextKept;
+  }
+
+  function ensurePreSearchWeightState() {
+    if (!specInterpretation?.draft) return null;
+    const ref = specInterpretation.reference;
+    const sig = attributeIdsSignature(specInterpretation.draft.attributes);
+    const prioSig = prioritySignature(specInterpretation.draft.attributes);
+    if (
+      specWeightState &&
+      specWeightState.reference === ref &&
+      specWeightState.attributeIdsSig === sig &&
+      specWeightState.prioritiesSig === prioSig
+    ) {
+      return specWeightState;
+    }
+    const { attributes, weights } = specWeights(specInterpretation.draft, featureCatalog, 1);
+    specWeightState = {
+      reference: ref,
+      attributeIdsSig: sig,
+      prioritiesSig: prioSig,
+      attributes,
+      weights,
+      locked: weights.map(() => false),
+      history: [],
+      isFeedbackActive: false,
+    };
+    return specWeightState;
+  }
+
+  function handleWeightEdit({ detail }) {
+    const { indices, value } = detail;
+    if (specRankState && searchSpec?.mode === "spec" && specRankState.reference === specInterpretation?.reference) {
+      const nextWeights = applyGroupManualWeight(specRankState.weights, indices, value, specRankState.locked);
+      const nextHistory = pushRankHistory(specRankState);
+      specRankHistory = null;
+      specRankState = {
+        ...specRankState,
+        weights: nextWeights,
+        weightHistory: nextHistory,
+        isFeedbackActive: true,
+      };
+      rerankWithFeedbackWeights(nextWeights);
+      return;
+    }
+    const pre = ensurePreSearchWeightState();
+    if (!pre) return;
+    const nextWeights = applyGroupManualWeight(pre.weights, indices, value, pre.locked);
+    specWeightState = {
+      ...pre,
+      weights: nextWeights,
+      history: pushWeightHistory(pre.history, pre.weights),
+      isFeedbackActive: true,
+    };
+  }
+
+  function handleWeightLock({ detail }) {
+    const { indices, locked } = detail;
+    if (specRankState && searchSpec?.mode === "spec" && specRankState.reference === specInterpretation?.reference) {
+      const nextLocked = [...specRankState.locked];
+      for (const i of indices) nextLocked[i] = Boolean(locked);
+      specRankState = { ...specRankState, locked: nextLocked };
+      return;
+    }
+    const pre = ensurePreSearchWeightState();
+    if (!pre) return;
+    const nextLocked = [...pre.locked];
+    for (const i of indices) nextLocked[i] = Boolean(locked);
+    specWeightState = { ...pre, locked: nextLocked };
+  }
+
+  function handleWeightUndo() {
+    if (specRankState && searchSpec?.mode === "spec" && specRankState.reference === specInterpretation?.reference) {
+      const { snapshot, history } = popRankHistory(specRankState.weightHistory);
+      if (!snapshot) return;
+      keptResultIds = new Set(snapshot.keptIds);
+      removedResultIds = new Set(snapshot.rejectedIds);
+      excludedExamples = [...snapshot.rejectedIds];
+      specRankHistory = snapshot.specRankHistory;
+      if (Number.isFinite(snapshot.showResultCount)) {
+        showResultCount.set(Math.max(get(showResultCount), snapshot.showResultCount));
+      }
+      specRankState = {
+        ...specRankState,
+        weights: snapshot.weights,
+        weightHistory: history,
+        isFeedbackActive: snapshot.isFeedbackActive,
+        keptIds: new Set(snapshot.keptIds),
+        rejectedIds: new Set(snapshot.rejectedIds),
+      };
+      rerankWithFeedbackWeights(snapshot.weights, snapshot.orderedIds);
+      return;
+    }
+    if (specWeightState && specWeightState.reference === specInterpretation?.reference) {
+      const { previous, history } = popWeightHistory(specWeightState.history);
+      if (!previous) return;
+      specWeightState = { ...specWeightState, weights: previous, history, isFeedbackActive: history.length > 0 };
+    }
+  }
+
   const removepattern = async (segmentId) => {
     if (isRankingBusy || isLoadingMore || isSaving) return;
-    const state = feedbackRankState;
     const orderedIds = allSearchResults.map((group) => group[0]?.segmentId);
     const rejectedIndex = orderedIds.indexOf(segmentId);
-    const rejected = state?.patternVectors.find((vector) => vector.segmentId === segmentId);
     const previousLoadedCount = loadedResultCount;
     removedResultIds = new Set([...removedResultIds, segmentId]);
+    if (!excludedExamples.includes(segmentId)) {
+      excludedExamples = [...excludedExamples, segmentId];
+    }
     patternDataList.update((patternList) =>
       patternList.filter((pattern) => pattern.segmentId !== segmentId),
     );
@@ -416,6 +717,75 @@
     searchResultBarContainersBySegmentId = nextBarContainers;
     searchResultLineContainersBySegmentId = nextLineContainers;
     showResultCount.update((count) => Math.max(0, count - 1));
+
+    if (searchSpec?.mode === "spec" && specRankState) {
+      const state = specRankState;
+      if (keptResultIds.has(segmentId)) {
+        const nextKept = new Set(keptResultIds);
+        nextKept.delete(segmentId);
+        keptResultIds = nextKept;
+        state.keptIds.delete(segmentId);
+      }
+      state.rejectedIds.add(segmentId);
+      const nextHistory = pushRankHistory(state);
+      const keptDistances = getFeedbackDistances(state, state.keptIds);
+      const rejectedDistances = getFeedbackDistances(state, state.rejectedIds);
+      const nextWeights = updateFeedbackWeights(state.weights, keptDistances, rejectedDistances, {
+        locked: state.locked,
+      });
+      specRankHistory?.steps.push({ rejectedId: segmentId, weights: [...nextWeights] });
+      const finalScore = rankSpecCandidates(
+        state.candidates,
+        state.referenceBlocks,
+        state.spec,
+        { ...state.options, weights: nextWeights },
+      );
+      const prefixIds = rejectedIndex >= 0
+        ? orderedIds.slice(0, rejectedIndex).filter((id) => !removedResultIds.has(id))
+        : [];
+      const prefixSet = new Set(prefixIds);
+      const prefixWindows = prefixIds.map((id) => state.metadata.get(id)).filter(Boolean);
+      const tailWindows = finalScore
+        .map(([id]) => id)
+        .filter((id) => !removedResultIds.has(id) && !prefixSet.has(id))
+        .map((id) => state.metadata.get(id))
+        .filter(Boolean);
+      const merged = mergeOverlappingWindows([...prefixWindows, ...tailWindows], {
+        spec: state.spec,
+        removedIds: removedResultIds,
+      });
+      const fullData = merged.map(({ segmentId: id }) => state.idToData[id]).filter(Boolean);
+      specRankState = {
+        ...state,
+        weights: nextWeights,
+        weightHistory: nextHistory,
+        isFeedbackActive: true,
+        distances: new Map(finalScore),
+      };
+      allSearchResults = fullData;
+      searchCount = fullData.length;
+      if (fullData.length && get(showResultCount) === 0) {
+        showResultCount.set(Math.min(15, fullData.length));
+      }
+      patternDataList.update((rows) => rows.filter((row) => prefixSet.has(row.segmentId)));
+      loadedResultCount = prefixIds.length;
+      const seq = specRerankRunner.nextSeq();
+      isReranking = true;
+      try {
+        await loadMoreResultsInternal(
+          Math.max(0, previousLoadedCount - 1 - loadedResultCount), false, seq,
+        );
+        if (specRerankRunner.isCurrent(seq)) {
+          pendingFreezeSegmentIds = getVisibleSegmentIds(get(showResultCount));
+        }
+      } finally {
+        if (specRerankRunner.isCurrent(seq)) isReranking = false;
+      }
+      return;
+    }
+
+    const state = feedbackRankState;
+    const rejected = state?.patternVectors.find((vector) => vector.segmentId === segmentId);
     if (!state || !rejected || rejectedIndex < 0) {
       allSearchResults = allSearchResults.filter((group) => group[0]?.segmentId !== segmentId);
       if (rejectedIndex >= 0 && rejectedIndex < loadedResultCount) loadedResultCount--;
@@ -600,43 +970,120 @@
   let saveError = "";
   let saveDefaultCount = 0;
   let saveMaxCount = 0;
+  let saveIsSpec = false;
+  let saveDefaultThreshold = 0;
+  let saveSpecCandidates = [];
+  const getSpecResultDistance = (item) => {
+    if (Number.isFinite(item?.distance)) return item.distance;
+    const segmentId = Array.isArray(item) ? item[0]?.segmentId : item?.segmentId;
+    return segmentId ? specRankState?.distances?.get(segmentId) ?? null : null;
+  };
   async function openSavePanel() {
     if (isSearch === 1 || isReranking) return;
     isSave = false;
     await tick();
     nameInput = "";
     colorInput = "#66ccff";
-    saveDefaultCount = Math.min(get(showResultCount), get(patternDataList).length);
+    saveDefaultCount = Math.max(0, Math.min(get(showResultCount), get(patternDataList).length));
     saveMaxCount = allSearchResults.filter((group) => !removedResultIds.has(group[0]?.segmentId)).length;
+    saveIsSpec = searchSpec?.mode === "spec";
+    if (saveIsSpec) {
+      saveSpecCandidates = allSearchResults
+        .filter((group) => !removedResultIds.has(group[0]?.segmentId))
+        .map((group) => ({
+          segmentId: group[0]?.segmentId,
+          sessionId: group[0]?.id,
+          distance: getSpecResultDistance(group),
+        }));
+      const lastDisplayed = get(patternDataList).slice(0, saveDefaultCount).at(-1);
+      const lastDist = lastDisplayed ? getSpecResultDistance(lastDisplayed) : 0;
+      saveDefaultThreshold = Number.isFinite(lastDist) ? lastDist : 0;
+    } else {
+      saveSpecCandidates = [];
+      saveDefaultThreshold = 0;
+    }
     saveError = "";
     isSave = true;
   }
 
   async function handleSave(event) {
     if (isSaving || isLoadingMore || isSearch === 1 || isReranking) return;
-    const { name, color, count } = event.detail;
-    if (!Number.isInteger(count) || count < 1 || count > saveMaxCount) return;
+    const isSpec = searchSpec?.mode === "spec";
+    const { name, color, count, threshold } = event.detail;
+    if (isSpec) {
+      if (!Number.isFinite(threshold) || threshold < 0) return;
+    } else if (!Number.isInteger(count) || count < 1 || count > saveMaxCount) {
+      return;
+    }
     isSaving = true;
     saveError = "";
+    let allPatternData;
     try {
-      // Load extra results without displaying additional cards.
-      while (get(patternDataList).length < count && loadedResultCount < allSearchResults.length) {
-        const previousCount = loadedResultCount;
-        await loadMoreResultsInternal(Math.min(30, count - get(patternDataList).length), true);
-        if (loadedResultCount === previousCount) throw new Error("Could not load results. Please retry.");
-      }
-      if (get(patternDataList).length < count) {
-        throw new Error("Some results could not be loaded. Nothing was saved; please choose fewer results.");
+      if (isSpec) {
+        const matchingGroups = allSearchResults.filter((group) => {
+          const segId = group[0]?.segmentId;
+          if (removedResultIds.has(segId)) return false;
+          const dist = getSpecResultDistance(group);
+          return Number.isFinite(dist) && dist <= threshold;
+        });
+        if (!matchingGroups.length) {
+          throw new Error("No results fall at or below the distance threshold.");
+        }
+        let sessionDataMap = get(storeSessionSummaryData);
+        const missingIds = Array.from(
+          new Set(
+            matchingGroups
+              .map((group) => group[0]?.id)
+              .filter((id) => id && !sessionDataMap.has(id)),
+          ),
+        );
+        const BATCH_SIZE = 10;
+        for (let i = 0; i < missingIds.length; i += BATCH_SIZE) {
+          const chunk = missingIds.slice(i, i + BATCH_SIZE);
+          await Promise.allSettled(chunk.map((id) => fetchDataSummary(id)));
+        }
+        sessionDataMap = get(storeSessionSummaryData);
+        if (matchingGroups.some((group) => !group[0]?.id || !sessionDataMap.has(group[0].id))) {
+          throw new Error("Some results could not be loaded. Nothing was saved; please choose a lower threshold or retry.");
+        }
+        const existingBySegmentId = new Map(
+          get(patternDataList)
+            .filter((row) => row?.segmentId)
+            .map((row) => [row.segmentId, row]),
+        );
+        allPatternData = matchingGroups.map((group) => {
+          const id = group[0]?.id;
+          const segmentId = group[0]?.segmentId;
+          const existing = segmentId ? existingBySegmentId.get(segmentId) : null;
+          if (existing) return existing;
+          const sessionData = sessionDataMap.get(id);
+          return {
+            ...sessionData,
+            sessionId: id,
+            segments: group,
+            segmentId,
+            distance: getSpecResultDistance(group),
+          };
+        });
+      } else {
+        // Load extra results without displaying additional cards.
+        while (get(patternDataList).length < count && loadedResultCount < allSearchResults.length) {
+          const previousCount = loadedResultCount;
+          await loadMoreResultsInternal(Math.min(30, count - get(patternDataList).length), true);
+          if (loadedResultCount === previousCount) throw new Error("Could not load results. Please retry.");
+        }
+        if (get(patternDataList).length < count) {
+          throw new Error("Some results could not be loaded. Nothing was saved; please choose fewer results.");
+        }
+        allPatternData = get(patternDataList)
+          .filter((row) => !removedResultIds.has(row.segmentId))
+          .slice(0, count);
       }
     } catch (error) {
       saveError = error.message;
       isSaving = false;
       return;
     }
-    // Removed results never enter a saved pattern; their ids are saved so a re-run excludes them.
-    const allPatternData = get(patternDataList)
-      .filter((row) => !removedResultIds.has(row.segmentId))
-      .slice(0, count);
     const datasetMeta = await loadDatasetMeta(selectedDataset);
 
     // Group rows by sessionId so we can accumulate counts per session
@@ -663,6 +1110,14 @@
     // For each pattern occurrence (row), mark its segments into that session's counters
     for (const row of allPatternData) {
       const session = getOrInitSession(row);
+      if (isSpec) {
+        const rowDist = getSpecResultDistance(row);
+        if (Number.isFinite(rowDist)) {
+          session.bestDistance = Number.isFinite(session.bestDistance)
+            ? Math.min(session.bestDistance, rowDist)
+            : rowDist;
+        }
+      }
       const sim = Array.isArray(row.similarityData) ? row.similarityData : [];
       const segs = Array.isArray(row.segments) ? row.segments : [];
 
@@ -681,6 +1136,13 @@
 
     // Final list of sessions (unique by sessionId), with accumulated pattern_indices
     const processedSlice = Array.from(sessionsById.values());
+    const sessionBestDistances = isSpec
+      ? Object.fromEntries(
+          processedSlice
+            .filter((s) => Number.isFinite(s.bestDistance))
+            .map((s) => [s.sessionId, s.bestDistance]),
+        )
+      : null;
 
     const itemToSave = {
       id: `pattern_${Date.now()}`,
@@ -696,10 +1158,37 @@
       searchDetail,
       searchSpec,
       reproducibility: {
-        ...buildReproducibility(datasetMeta, removedResultIds, get(weights)),
-        rankingHistory: rankHistory
-          ? { initialWeights: rankHistory.initialWeights, steps: rankHistory.steps }
-          : null,
+        ...buildReproducibility(
+          datasetMeta,
+          [...removedResultIds],
+          isSpec ? (specRankState?.weights ?? null) : get(weights),
+          isSpec
+            ? {
+                spec: searchSpec.spec,
+                catalog: featureCatalog,
+                segmentation: DEFAULT_SEGMENTATION,
+                excludedExamples,
+                model: loadProvider() === "bedrock" ? BEDROCK_MODEL : "gpt-4o",
+                promptHash: searchSpec.systemPromptHash ?? SPEC_PROMPT_HASH,
+                promptVersion: searchSpec.spec?.schema_version ?? "1.0",
+                threshold,
+                sessionBestDistances,
+              }
+            : {
+                segmentation: DEFAULT_SEGMENTATION,
+                excludedExamples,
+              },
+        ),
+        rankingHistory: isSpec
+          ? (specRankHistory
+              ? {
+                  initialWeights: [...specRankHistory.initialWeights],
+                  steps: specRankHistory.steps.map((s) => ({ ...s, weights: [...s.weights] })),
+                }
+              : null)
+          : (rankHistory
+              ? { initialWeights: rankHistory.initialWeights, steps: rankHistory.steps }
+              : null),
       },
     };
 
@@ -820,7 +1309,28 @@
     });
   }
 
+  async function readCatalogCSV(path) {
+    const response = await fetch(path);
+    if (!response.ok) return undefined;
+    const text = await response.text();
+    return text.trimStart().startsWith("<") ? undefined : text;
+  }
+
+  async function fetchFeatureCatalog(dataset, readOwnCSV) {
+    let result;
+    try {
+      const text = await readOwnCSV() ?? await readCatalogCSV(`${base}/dataset/feature_catalog.csv`);
+      result = loadFeatureCatalog(text ?? DEFAULT_FEATURE_CATALOG_CSV);
+    } catch (error) {
+      result = { catalog: loadFeatureCatalog(DEFAULT_FEATURE_CATALOG_CSV).catalog, errors: [String(error)] };
+    }
+    if (dataset !== selectedDataset) return;
+    catalogToken = { dataset, ...result };
+    if (result.errors.length) console.error("Could not read feature catalog:", dataset, result.errors);
+  }
+
   const fetchCSVData = async () => {
+    const dataset = selectedDataset;
     try {
       const datasetInfo = datasets.find((d) => d.name === selectedDataset);
       if (!datasetInfo) return [];
@@ -831,6 +1341,7 @@
         if (!response.ok) throw new Error("Failed to fetch CSV data");
         const text = await response.text();
         const parsedData = Papa.parse(text, { header: true, skipEmptyLines: true }).data;
+        await fetchFeatureCatalog(dataset, () => readCatalogCSV(`${base}/dataset/${dataset}/feature_catalog.csv`));
 
         return parsedData;
       }
@@ -841,6 +1352,7 @@
         if (!sessionFile) throw new Error("session.csv not found in zip");
         const text = await sessionFile.async("string");
         const parsedData = Papa.parse(text, { header: true, skipEmptyLines: true }).data;
+        await fetchFeatureCatalog(dataset, () => zip.file(`${dataset}/feature_catalog.csv`)?.async("string"));
 
         return parsedData;
       }
@@ -1055,7 +1567,9 @@
     });
   }
 
+  let sessionNavSeq = 0;
   async function handleContainerClick(event) {
+    const navSeq = ++sessionNavSeq;
     const sessionId = event.detail.sessionId;
     loadedMap = {
       ...loadedMap,
@@ -1063,11 +1577,39 @@
     };
     showMulti = true;
     try {
-      await fetchData(sessionId, false);
-      const data = await waitForSessionData(sessionId);
+      const fetched = await fetchData(sessionId, false);
+      if (navSeq !== sessionNavSeq) return;
+      const data = get(storeSessionData).get(sessionId) ?? (fetched ? await waitForSessionData(sessionId) : null);
+      if (navSeq !== sessionNavSeq) return;
+      if (!data) {
+        loadedMap = { ...loadedMap, [sessionId]: true };
+        if (!get(clickSession)?.sessionId) showMulti = false;
+        return;
+      }
+      sharedSelection = null;
+      lastSharedSelection = null;
+      // The session charts signal "loaded" only on mount. When a session is already open they stay mounted and
+      // re-render with the new data, so mark the new session as loaded here.
+      const prevSession = get(clickSession);
+      const prevId = prevSession?.sessionId;
+      const chartsMounted =
+        currentView !== "pattern-detail" &&
+        Boolean(
+          prevId &&
+          prevSession?.similarityData &&
+          Object.keys(barChartAttributeConfig).length > 0 &&
+          chartRefs[prevId + "-barChart"],
+        );
       clickSession.set(data);
+      if (chartsMounted || !data?.similarityData || Object.keys(barChartAttributeConfig).length === 0) {
+        loadedMap = { ...loadedMap, [sessionId]: true };
+      }
     } catch (error) {
       console.error("Failed to fetch session data:", error);
+      if (navSeq === sessionNavSeq) {
+        loadedMap = { ...loadedMap, [sessionId]: true };
+        if (!get(clickSession)?.sessionId) showMulti = false;
+      }
     }
   }
 
@@ -1104,6 +1646,7 @@
   function deletePattern(sessionId) {
     isSearch = 0; // reset search state; 0: not searching, 1: searching, 2: search done
     specRankState = null;
+    specWeightState = null;
     invalidatePendingRanking();
     const newSelectedPatterns = { ...selectedPatterns };
     delete newSelectedPatterns[sessionId];
@@ -1769,11 +2312,40 @@
     return buildCandidateVector(segment, checks, stats);
   }
 
+  let specSegmentTable;
+  let specSearchDestroyed = false;
+  function releaseSpecSegmentTable(token, dataset, csv) {
+    if (specSegmentTable && (specSegmentTable.token !== token ||
+        specSegmentTable.dataset !== dataset || specSegmentTable.csv !== csv)) {
+      specSegmentTable.db.close();
+      specSegmentTable = undefined;
+    }
+  }
+  $: releaseSpecSegmentTable(catalogToken, selectedDataset, CSVData);
+  onDestroy(() => {
+    specSearchDestroyed = true;
+    releaseSpecSegmentTable(null, null, null);
+  });
+
   async function searchPattern(sessionId) {
     const sessionData = selectedPatterns[sessionId];
     const interpretation = specInterpretation?.reference === sessionData.data ? specInterpretation : null;
     if (specEnabled && interpretation?.pending) return;
     const mode = selectSearchMode(specEnabled, Boolean(interpretation?.draft), interpretedQuery);
+    const token = catalogToken;
+    const catalog = featureCatalog;
+    if (mode === "spec" && (!token || interpretation.catalogToken !== token)) return;
+    const count = sessionData.count || Math.max(1, sessionData.data?.length || 1);
+    let specRecord = null;
+    if (mode === "spec") {
+      try {
+        specRecord = makeSpecSearchRecord(interpretation, count, catalog);
+      } catch (error) {
+        console.error("Search failed", error);
+        alert(specSearchValidationMessage(error, interpretation.draft.span, count));
+        return;
+      }
+    }
     specRankState = null;
     feedbackRankState = null;
     lastSearchedFilterSig = null;
@@ -1785,9 +2357,9 @@
     allSearchResults = []; // Reset search results
     // A re-used pattern carries the results its author removed (same dataset only).
     removedResultIds = new Set(interpretation?.excludedSegmentIds ?? []);
+    excludedExamples = [...removedResultIds];
+    keptResultIds = new Set();
     loadedResultCount = 0;
-    const count =
-      sessionData.count || Math.max(1, sessionData.data?.length || 1);
 
     // Get chartData from clickSession or sessionData
     const currentSession = get(clickSession);
@@ -1822,7 +2394,7 @@
     };
     let results = [];
     let patternVectors = [];
-    const checks = mode === "spec" ? specRankingChecks(interpretation.draft) : {
+    const checks = {
       progress: [isProgressChecked, writingProgressRange],
       time: [isTimeChecked, timeRange],
       source: [isSourceChecked, sourceRange],
@@ -1831,26 +2403,40 @@
     };
 
     if (mode === "query") {
+      specWeightState = null;
       searchSpec = { mode: "query", ...lastInterpretation };
       await segmentQuery(patternVectors, checks, seq);
       return;
     }
     try {
-      const specRecord = mode === "spec" ? makeSpecSearchRecord(interpretation, count) : null;
       searchSpec = specRecord ?? { mode: "manual" }; // manual settings are in searchDetail.flag
       const spec = specRecord?.spec;
+      const searchedFilterSig = spec ? filterSignature(interpretation) : null;
       const reference = spec ? convertChartBlocksToCatalogBlocks(sessionData.data).blocks : null;
       // if (!spec) console.log("Search with manual checks...");
+      const dataset = selectedDataset;
+      const csv = CSVData;
       const datasetInfo = datasets.find((d) => d.name === selectedDataset);
+      if (spec) releaseSpecSegmentTable(token, dataset, csv);
+      const cached = spec ? specSegmentTable : undefined;
       let segmentSources = [];
-      let useDB = false;
+      let useDB = cached?.useDB ?? false;
+      let typedSQL;
+      const loadTypedSql = async () => {
+        const res = await fetch(`${base}/sql-wasm/sql-wasm.wasm`);
+        if (!res.ok) throw new Error("SQLite WASM not found");
+        return initSqlJs({ wasmBinary: await res.arrayBuffer() });
+      };
+      if (spec && !cached && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
+        typedSQL = await loadTypedSql();
+      }
       try {
         const isLocalBrowser =
           browser &&
           (window.location.hostname === "localhost" ||
             window.location.hostname === "127.0.0.1");
         // console.log("Is local browser?", isLocalBrowser);
-        if (isLocalBrowser) {
+        if (!cached && isLocalBrowser) {
           const dbRes = await fetch(
             `${base}/api/getSegment?dataset=${selectedDataset}`,
           );
@@ -1867,8 +2453,8 @@
               useDB = true;
             }
           }
-        } else {
-          const SQL = await initSqlJs({
+        } else if (!cached) {
+          const SQL = typedSQL ?? await initSqlJs({
             locateFile: (file) => `${base}/sql-wasm/${file}`,
           });
           const res = await fetch(
@@ -1877,7 +2463,10 @@
           if (!res.ok) throw new Error("DB not found");
           const buf = await res.arrayBuffer();
           const db = new SQL.Database(new Uint8Array(buf));
-          const result = db.exec("SELECT id, content FROM data");
+          const result = (() => {
+            try { return db.exec("SELECT id, content FROM data"); }
+            finally { if (spec) db.close(); }
+          })();
           if (!result.length) throw new Error("DB empty");
           const { columns, values } = result[0];
           const idIdx = columns.indexOf("id");
@@ -1896,7 +2485,7 @@
       } catch (e) {
         // console.log("No .db file or .db file is empty.", e);
       }
-      if (!useDB) {
+      if (!useDB && !cached) {
         const fileList = CSVData.map((item) => item.session_id);
         for (const fileName of fileList) {
           let data;
@@ -1928,7 +2517,19 @@
         }
         console.log("Use json files for search");
       }
-      const allSessionBlocks = []; // every session's blocks, for the ranking statistics
+      if (mode === "spec" && token !== catalogToken) return;
+      if (isVariableSpecSearch(specRecord)) {
+        const lengths = cached ? cached.allSessionBlocks.map((blocks) => blocks.length)
+          : segmentSources.map(({ data }) => blocksOf(data).length);
+        const { windows, maxBlockCopies } = estimateSpecSearchCost(lengths, spec.span);
+        if (windows > 200_000 || maxBlockCopies > 2_000_000) throw new Error(tooManyWindows);
+      }
+      const allSessionBlocks = cached?.allSessionBlocks ?? []; // every session's blocks, for the ranking statistics
+      const candidates = [];
+      const metadata = spec ? new Map() : null;
+      const referenceId = sessionData.sessionId ?? sessionId;
+      const specSessions = spec ? cached?.specSessions ?? [] : null;
+      let referenceSessionBlocks = specSessions?.findLast((session) => session.sessionId === referenceId)?.blocks;
       for (const { sessionId, data } of segmentSources) {
         if (Array.isArray(data.chartData)) {
           data.chartData = data.chartData.map(
@@ -1937,12 +2538,11 @@
         }
         delete data.paragraphColor;
         delete data.textElements;
-        const dataToProcess = Array.isArray(data)
-          ? data
-          : data.chartData || data.totalSimilarityData || [];
+        const dataToProcess = blocksOf(data);
         allSessionBlocks.push(dataToProcess);
         if (spec) {
-          results.push(...findSpecSegments(dataToProcess, spec, sessionId));
+          if (sessionId === referenceId) referenceSessionBlocks = dataToProcess;
+          specSessions.push({ sessionId, blocks: dataToProcess, sessionSpan: specSessionSpan(dataToProcess) });
           continue;
         }
         const segments = findSegments(dataToProcess, checks, count);
@@ -1955,82 +2555,183 @@
         );
         results.push(...taggedSegments);
       }
-      // Vectors are built after the loop because scaling needs statistics over the
-      // whole dataset (all sessions), not only the filtered candidates.
-      const rankingStats = computeRankingStats(allSessionBlocks, count);
-      for (const segment of results) {
-        const vector = buildVectorFromSegment(segment, checks, rankingStats);
-        vector.id = segment[0]?.id ?? null;
-        vector.segmentId = segment[0]?.segmentId ?? null;
-        patternVectors.push(vector);
-      }
-      if (!specRerankRunner.isCurrent(seq)) return;
-      const currentVector = spec
-        ? buildVectorFromSegment(reference, checks, rankingStats)
-        : buildVectorForCurrentSegment(currentResults, checks, rankingStats);
-      patternData = results;
-      // A re-used pattern starts from its saved, feedback-updated weights (unless the
-      // spec's attribute priorities changed since, which redefines the weighting).
+      let finalScore, rankInputs, orderedIds = null, manualFeedbackState = null;
       const reuse = pendingReuseWeights;
       pendingReuseWeights = null;
-      const reuseOk = Boolean(spec) && reuse?.reference === sessionData.data
-        && reuse.prioritySig === prioritySignature(spec.attributes);
-      // Same dataset: replay the saved history. Other dataset: start from the saved final weights.
-      const replay = reuseOk ? reuse.history : null;
-      const rankWeights = replay
-        ? restoreWeights(replay.initialWeights, currentVector)
-        : reuseOk
-          ? restoreWeights(reuse.weights, currentVector)
-          // App. C.2: spec searches start from priority weights (primary = 2x secondary).
-          : spec ? weightsFromSpec(spec) : initialWeights(currentVector);
-      weights.set(rankWeights);
-      const finalScore = await calculateRankAuto(patternVectors, currentVector, 4, 100, rankWeights, Boolean(spec));
-      if (!specRerankRunner.isCurrent(seq)) return;
-      let orderedIds = finalScore.map(([segmentId]) => segmentId);
-      let currentWeights = rankWeights;
-      const replayedRejected = [];
-      rankHistory = { initialWeights: { ...rankWeights }, steps: [] };
-      if (replay) {
-        const vectorById = new Map(patternVectors.map((vector) => [vector.segmentId, vector]));
-        const removedSoFar = new Set();
-        for (const step of replay.steps) {
-          orderedIds = rerankCandidates(orderedIds, step.rejectedId, patternVectors,
-            currentVector, step.weights, removedSoFar);
-          removedSoFar.add(step.rejectedId);
-          currentWeights = step.weights;
-          rankHistory.steps.push({ rejectedId: step.rejectedId, weights: { ...step.weights } });
-          if (vectorById.has(step.rejectedId)) replayedRejected.push(vectorById.get(step.rejectedId));
+      if (spec) {
+        if (!specRerankRunner.isCurrent(seq)) return;
+        let table = cached;
+        if (!table) {
+          typedSQL ??= await loadTypedSql();
+          if (token !== catalogToken || dataset !== selectedDataset || csv !== CSVData ||
+              specSearchDestroyed || !specRerankRunner.isCurrent(seq)) return;
+          const db = buildSegmentTable(typedSQL, specSessions);
+          table = { db, token, dataset, csv, useDB, allSessionBlocks, specSessions };
+          // A repository JSON fallback is temporary; retry the primary path next time.
+          if (useDB || datasetInfo.source === "upload") specSegmentTable = table;
         }
-        weights.set(currentWeights);
+        let rows;
+        try { rows = runSpecSql(table.db, spec, catalog, { anchorOffsets: true, rowNumbers: true,
+          turns: requiredTurnOrder(spec, reference) }); }
+        finally { if (table !== specSegmentTable) table.db.close(); }
+        for (const { sessionId, start, len, anchorOffsets, rowNumber } of rows) {
+          const { blocks: session, sessionSpan } = specSessions[rowNumber - 1];
+          const segmentId = `${sessionId}_${start}_${len}`;
+          const blocks = session.slice(start, start + len).map((block) => ({ ...block, id: sessionId, segmentId }));
+          const row = { segmentId, sessionId, start, len, anchorOffsets };
+          metadata.set(segmentId, row);
+          candidates.push({ ...row, blocks, sessionSpan });
+          results.push(blocks);
+        }
+        if (!referenceSessionBlocks) {
+          console.warn("Reference session not found in segment results; using whole-session chart blocks.");
+          referenceSessionBlocks = convertChartBlocksToCatalogBlocks(sessionData.wholeData).blocks;
+        }
+        const options = { catalog, stats: computeSpecStats(allSessionBlocks), referenceSessionBlocks, descriptorCache: {} };
+        const { attributes: specAttrs, weights: defaultWeights } = specWeights(spec, catalog, reference.length);
+        const attrSig = attributeIdsSignature(spec.attributes);
+        const prioSig = prioritySignature(spec.attributes);
+        const preWeights = specWeightState &&
+          specWeightState.reference === sessionData.data &&
+          specWeightState.attributeIdsSig === attrSig &&
+          specWeightState.prioritiesSig === prioSig &&
+          specWeightState.weights.length === defaultWeights.length
+          ? specWeightState
+          : null;
+        const reuseOk = Boolean(
+          reuse &&
+          reuse.reference === sessionData.data &&
+          reuse.prioritySig === prioSig &&
+          Array.isArray(reuse.weights) &&
+          reuse.weights.length === defaultWeights.length,
+        );
+        const replay = reuseOk ? reuse.history : null;
+        let startWeights = preWeights
+          ? [...preWeights.weights]
+          : reuseOk
+            ? (Array.isArray(replay?.initialWeights) && replay.initialWeights.length === defaultWeights.length
+                ? [...replay.initialWeights]
+                : [...reuse.weights])
+            : defaultWeights;
+        const initialLocked = preWeights ? [...preWeights.locked] : defaultWeights.map(() => false);
+        const initialHistory = preWeights ? [...preWeights.history] : [];
+        let startFeedbackActive = Boolean(preWeights?.isFeedbackActive) ||
+          (reuseOk && !weightsEqual(startWeights, defaultWeights));
+        patternData = results;
+        finalScore = rankSpecCandidates(
+          candidates,
+          reference,
+          spec,
+          startFeedbackActive ? { ...options, weights: startWeights } : options,
+        );
+        orderedIds = mergeOverlappingWindows(finalScore.map(([id]) => metadata.get(id)), { spec })
+          .map(({ segmentId }) => segmentId);
+        specRankHistory = { initialWeights: [...startWeights], steps: [] };
+        rankHistory = null;
+        if (replay?.steps?.length && !preWeights) {
+          const removedSoFar = new Set();
+          for (const step of replay.steps) {
+            const stepWeights = Array.isArray(step.weights) && step.weights.length === defaultWeights.length
+              ? [...step.weights]
+              : startWeights;
+            const stepScore = rankSpecCandidates(candidates, reference, spec, { ...options, weights: stepWeights });
+            const rejectedIndex = orderedIds.indexOf(step.rejectedId);
+            removedSoFar.add(step.rejectedId);
+            if (rejectedIndex >= 0) {
+              const prefixIds = orderedIds.slice(0, rejectedIndex).filter((id) => !removedSoFar.has(id));
+              const prefixSet = new Set(prefixIds);
+              const prefixWindows = prefixIds.map((id) => metadata.get(id)).filter(Boolean);
+              const tailWindows = stepScore
+                .map(([id]) => id)
+                .filter((id) => !removedSoFar.has(id) && !prefixSet.has(id))
+                .map((id) => metadata.get(id))
+                .filter(Boolean);
+              orderedIds = mergeOverlappingWindows([...prefixWindows, ...tailWindows], {
+                spec,
+                removedIds: removedSoFar,
+              }).map(({ segmentId }) => segmentId);
+            } else {
+              orderedIds = mergeOverlappingWindows(stepScore.map(([id]) => metadata.get(id)), {
+                spec,
+                removedIds: removedSoFar,
+              }).map(({ segmentId }) => segmentId);
+            }
+            startWeights = stepWeights;
+            finalScore = stepScore;
+            startFeedbackActive = true;
+            specRankHistory.steps.push({ rejectedId: step.rejectedId, weights: [...stepWeights] });
+          }
+        }
+        orderedIds = orderedIds.filter((id) => !removedResultIds.has(id));
+        rankInputs = {
+          candidates,
+          referenceBlocks: reference,
+          options,
+          spec,
+          attributes: specAttrs,
+          weights: startWeights,
+          locked: initialLocked,
+          weightHistory: initialHistory,
+          isFeedbackActive: startFeedbackActive,
+          candidateIndexById: new Map(candidates.map((c, i) => [c.segmentId, i])),
+          keptIds: new Set(),
+          rejectedIds: new Set(removedResultIds),
+        };
+      } else {
+        specWeightState = null;
+        specRankHistory = null;
+        // Legacy vectors scale over the whole dataset, not just the filtered candidates.
+        const rankingStats = computeRankingStats(allSessionBlocks, count);
+        for (const segment of results) {
+          const vector = buildVectorFromSegment(segment, checks, rankingStats);
+          vector.id = segment[0]?.id ?? null;
+          vector.segmentId = segment[0]?.segmentId ?? null;
+          patternVectors.push(vector);
+        }
+        if (!specRerankRunner.isCurrent(seq)) return;
+        const currentVector = buildVectorForCurrentSegment(currentResults, checks, rankingStats);
+        patternData = results;
+        const rankWeights = initialWeights(currentVector);
+        weights.set(rankWeights);
+        finalScore = await calculateRankAuto(patternVectors, currentVector, 4, 100, rankWeights, false);
+        if (!specRerankRunner.isCurrent(seq)) return;
+        orderedIds = finalScore.map(([segmentId]) => segmentId).filter((id) => !removedResultIds.has(id));
+        rankHistory = { initialWeights: { ...rankWeights }, steps: [] };
+        manualFeedbackState = { patternVectors, currentVector, rejected: [] };
       }
-      // Deleted results never reappear (also covers patterns saved without a history).
-      orderedIds = orderedIds.filter((id) => !removedResultIds.has(id));
+      if (!specRerankRunner.isCurrent(seq)) return;
       const idToData = Object.fromEntries(
         patternData.map((d) => [d[0].segmentId, d]),
       );
       if (spec) {
+        specWeightState = null;
+        feedbackRankState = null;
         specRankState = {
           reference: sessionData.data,
-          patternVectors,
-          currentVector,
+          filterSig: searchedFilterSig,
+          ...rankInputs,
+          metadata,
           idToData,
+          distances: new Map(finalScore),
           attributeIdsSignature: attributeIdsSignature(spec.attributes),
           prioritiesSignature: prioritySignature(spec.attributes),
         };
         lastSearchedFilterSig = {
           reference: sessionData.data,
-          sig: filterSignature(interpretation),
+          sig: searchedFilterSig,
         };
+      } else {
+        feedbackRankState = manualFeedbackState;
       }
       const fullData = orderedIds.map((segmentId) => idToData[segmentId]).filter(Boolean);
-      feedbackRankState = { patternVectors, currentVector, rejected: replayedRejected };
       searchCount = fullData.length;
       patternDataLoad(fullData, 30, seq);
     } catch (error) {
       if (!specRerankRunner.isCurrent(seq)) return;
       isSearch = 0;
       console.error("Search failed", error);
-      if (mode === "spec") alert("Pattern search failed. Please check the console for details.");
+      if (mode === "spec") alert(error.message === tooManyWindows
+        ? tooManyWindows : "Pattern search failed. Please check the console for details.");
     }
   }
 
@@ -2483,6 +3184,7 @@
               : [],
             segments: group,
             segmentId: group[0]?.segmentId,
+            distance: getSpecResultDistance(group),
             highlightRanges: {
               ...highlightRanges,
               mode: highlightMode,
@@ -2589,6 +3291,7 @@
     semanticTrend = [];
     specInterpretation = null;
     specRankState = null;
+    specWeightState = null;
     invalidatePendingRanking();
     selectedPatterns = {};
     patternData = [];
@@ -2925,9 +3628,11 @@
 
         return newMap;
       });
+      return true;
     } catch (error) {
       lastFetchError = `(${error.message})`;
       console.error("Error when reading the data file:", error);
+      return false;
     }
   };
 
@@ -4253,9 +4958,13 @@
     }
   }
 
-  function resetRefine() {
+  function resetRefine({ abortApply = true } = {}) {
     refineRequest?.abort();
-    refineRequest = null;
+    if (abortApply) {
+      refineApply?.abort();
+      refineApply = null;
+    }
+    refineRequest = refinePreview = null;
     refineText = "";
     refineMessage = "";
     refineError = "";
@@ -4281,59 +4990,137 @@
     // console.log(`Total patterns: ${$searchPatternSet.length}`);
   }
 
-  function handleBackFromDetail() {
-    resetRefine();
+  function handleBackFromDetail(_event = null, { abortApply = true } = {}) {
+    resetRefine({ abortApply });
     currentView = "landing";
     selectedPatternForDetail = null;
     activePatternId = null;
   }
 
-  async function handleRefine() {
-    const saved = selectedPatternForDetail;
-    const userInput = refineText.trim();
-    if (saved?.searchSpec?.mode !== "spec" || !userInput || refineRequest) return;
+  function matchesRefine(context, pattern, dataset, text, token, number, view) {
+    return context && view === "pattern-detail" && context.number === number && context.token === token &&
+      context.dataset === dataset && context.id === pattern?.id && context.text === text &&
+      context.originalJSON === JSON.stringify(pattern?.searchSpec?.spec);
+  }
 
-    const request = new AbortController();
-    refineRequest = request;
+  function discardStaleRefine(pattern, dataset, text, token, number, view) {
+    if (!refinePreview || matchesRefine(refinePreview.context, pattern, dataset, text, token, number, view)) return;
+    refinePreview = null;
     refineError = "";
-    refineMessage = "";
+  }
+
+  const isCurrentRefine = (context, request) => !request.signal.aborted && matchesRefine(context,
+    selectedPatternForDetail, selectedDataset, refineText, catalogToken, refineNumber, currentView);
+
+  function bindRefineSpec(spec, catalog, blocks) {
+    validateRefineSpec(spec, catalog, blocks.length);
+    const bound = bindAnchors(spec, blocks);
+    if (!bound.ok) throw new Error(`Anchor binding failed: ${bound.errors.join("; ")}`);
+    return bound.spec;
+  }
+
+  function formatCompatibilityError(problems) {
+    return `Incompatible specification: ${problems.map(({ feature_id, reason }) => `${feature_id}: ${reason}`).join("; ")}`;
+  }
+
+  async function handleRefine() {
+    const saved = selectedPatternForDetail, userInput = refineText.trim();
+    if (!catalogToken || saved?.searchSpec?.mode !== "spec" || !userInput || refineRequest || refineApply) return;
+    const context = { number: ++refineNumber, id: saved.id, dataset: selectedDataset, text: refineText,
+      originalJSON: JSON.stringify(saved.searchSpec.spec), token: catalogToken, catalog: structuredClone(featureCatalog) };
+    const { catalog } = context;
+    const request = refineRequest = new AbortController();
+    refinePreview = null;
+    refineError = refineMessage = "";
     try {
+      const rawOriginal = JSON.parse(context.originalJSON);
+      const compat = specCompatibility(rawOriginal, catalog, {
+        segmentation: saved.reproducibility?.segmentation ?? saved.artifact?.segmentation,
+        currentSegmentation: DEFAULT_SEGMENTATION,
+      });
+      if (!compat.ok) {
+        refineError = formatCompatibilityError(compat.problems);
+        return;
+      }
       const detail = saved.searchDetail;
-      const sessionId = detail?.sessionId;
-      if (!sessionId || !detail.data?.length || saved.dataset !== selectedDataset) {
+      if (saved.dataset !== context.dataset) {
+        throw new Error(`This pattern belongs to dataset "${saved.dataset}". Use "Reuse in search" to run it on "${context.dataset}" first.`);
+      }
+      if (!detail?.sessionId || !detail.data?.length) {
         throw new Error("The saved reference is not available in this dataset.");
       }
-      const selection = structuredClone(detail);
+      const { blocks } = convertChartBlocksToCatalogBlocks(detail.data);
+      const { spec: original } = dropConstraintOnlyAttributes(rawOriginal, catalog);
+      validateRefineSpec(original, catalog, blocks.length);
+      const llmRequest = buildRefineInput(original, catalog, userInput);
+      const key = loadApiKey(), provider = loadProvider();
+      const send = (prompt, payload) => sendChat(prompt, payload, key, request.signal, provider);
+      const response = await send(REFINE_SYSTEM_PROMPT, llmRequest);
+      if (!isCurrentRefine(context, request)) return;
+      const revised = await refineWithRepair({ response, original, catalog, blocks, send });
+      if (!isCurrentRefine(context, request)) return;
+      if (revised.error && revised.llmResponse) throw new Error(revised.error);
+      if (revised.error) { refineError = revised.error; return; }
+      if (!revised.spec) { refineMessage = revised.unresolved.replace(/^unrepresentable:\s*/i, ""); return; }
+      const spec = bindRefineSpec(revised.spec, catalog, convertChartBlocksToCatalogBlocks(selectedPatternForDetail.searchDetail.data).blocks);
+      refinePreview = { context, spec, lines: describeSpecChanges(original, spec, catalog),
+        userInput, llmRequest, llmResponse: revised.llmResponse };
+    } catch (error) {
+      if (isCurrentRefine(context, request)) refineError = `Could not refine pattern: ${error.message}`;
+    } finally {
+      if (refineRequest === request) refineRequest = null;
+    }
+  }
+
+  async function handleApplyRefine() {
+    const preview = refinePreview, saved = selectedPatternForDetail;
+    if (!preview?.lines.length || refineRequest || refineApply) return;
+    const { context, userInput, llmRequest, llmResponse } = preview;
+    const { token, dataset, catalog } = context;
+    const request = refineApply = new AbortController();
+    if (!isCurrentRefine(context, request)) { refineApply = null; return; }
+    refineError = "";
+    try {
+      const selection = structuredClone(saved.searchDetail), { sessionId } = selection;
       const { blocks } = convertChartBlocksToCatalogBlocks(selection.data);
-      const original = saved.searchSpec.spec;
-      validateRefineSpec(original, FEATURE_CATALOG, blocks.length);
-      const llmRequest = buildRefineInput(original, FEATURE_CATALOG, userInput);
-      const llmResponse = await sendChat(REFINE_SYSTEM_PROMPT, llmRequest, loadApiKey(), request.signal);
-      if (request.signal.aborted) return;
-      const revised = resolveRefineResponse(llmResponse, original, FEATURE_CATALOG, blocks);
-      if (!revised.spec) {
-        refineMessage = (revised.unresolved || "Could not apply that change to this pattern.").replace(/^unrepresentable:\s*/i, "");
+      const spec = bindRefineSpec(preview.spec, catalog, blocks);
+      const compat = specCompatibility(spec, catalog, {
+        segmentation: saved.reproducibility?.segmentation ?? saved.artifact?.segmentation,
+        currentSegmentation: DEFAULT_SEGMENTATION,
+      });
+      if (!compat.ok) {
+        refineError = formatCompatibilityError(compat.problems);
         return;
+      }
+      const table = specSegmentTable;
+      if (spec.span.min_blocks !== spec.span.max_blocks && table?.token === token &&
+          table.dataset === dataset && table.csv === CSVData) {
+        const { windows, maxBlockCopies } = estimateSpecSearchCost(table.allSessionBlocks.map((blocks) => blocks.length), spec.span);
+        if (windows > 200_000 || maxBlockCopies > 2_000_000) { refineError = tooManyWindows; return; }
       }
 
       // The detail panel can be opened without a current session, or from another session.
       let session = $clickSession?.sessionId === sessionId ? $clickSession : $storeSessionData.get(sessionId);
       if (!session) {
         await fetchData(sessionId, false);
-        if (request.signal.aborted) return;
+        if (!isCurrentRefine(context, request) || refinePreview !== preview) return;
         session = $storeSessionData.get(sessionId);
       }
       if (!session) throw new Error("Could not restore the saved reference session.");
 
       selectedPatterns = {};
       clickSession.set(session);
+      if (!session.similarityData || Object.keys(barChartAttributeConfig).length === 0) {
+        loadedMap = { ...loadedMap, [sessionId]: true };
+      }
       sharedSelection = null;
       showMulti = true;
       selectionMode = true;
       showPatternSearch = true;
-      handleBackFromDetail();
+      handleBackFromDetail(null, { abortApply: false });
       // Mount the session charts first; the line chart clears its brush when it mounts.
       await tick();
+      if (request.signal.aborted || token !== catalogToken || dataset !== selectedDataset || context.number !== refineNumber) return;
 
       selection.count = blocks.length;
       selectedPatterns = { [sessionId]: selection };
@@ -4342,7 +5129,8 @@
       showResultCount.set(15);
       specInterpretation = {
         reference: selection.data,
-        draft: revised.spec,
+        catalogToken: token,
+        draft: spec,
         pendingIds: [],
         userInput,
         originalUserInput: saved.searchSpec.userInput || "",
@@ -4352,9 +5140,14 @@
       };
       await searchPattern(sessionId);
     } catch (error) {
-      if (!request.signal.aborted) refineError = `Could not refine pattern: ${error.message}`;
+      if (isCurrentRefine(context, request)) {
+        refineError = `Could not refine pattern: ${error.message}`;
+      } else if (!request.signal.aborted && token === catalogToken && dataset === selectedDataset && context.number === refineNumber) {
+        console.error("Apply refine failed", error);
+        alert(`Could not refine pattern: ${error.message}`);
+      }
     } finally {
-      if (refineRequest === request) refineRequest = null;
+      if (refineApply === request) refineApply = null;
     }
   }
 
@@ -4389,6 +5182,10 @@
 
   async function handleReusePattern(saved) {
     if (!saved) return;
+    if (!catalogToken) {
+      alert("Feature catalog is still loading; please try again.");
+      return;
+    }
     try {
       let sampleBlocks = null;
       let targetMeta = null;
@@ -4408,7 +5205,7 @@
         }
         targetMeta = await loadDatasetMeta(selectedDataset);
       }
-      const check = checkSpecCompatibility(saved, { sampleBlocks, targetMeta });
+      const check = checkSpecCompatibility(saved, { sampleBlocks, targetMeta, catalog: featureCatalog });
       if (!check.ok) {
         alert(`Pattern "${saved.name}" (from ${saved.dataset}) cannot be used on ${selectedDataset}:\n\n- ${check.errors.join("\n- ")}`);
         return;
@@ -4507,8 +5304,15 @@
         timeMax: time?.max ?? null,
         sessionId,
       } : null;
+      const savedExcluded = saved.reproducibility?.excludedSegmentIds ??
+        saved.reproducibility?.excludedExamples ??
+        saved.artifact?.excludedExamples ??
+        [];
+      const savedWeights = saved.reproducibility?.rankingWeights ??
+        (Array.isArray(saved.artifact?.weights) ? saved.artifact.weights : null);
       specInterpretation = {
         reference: selection.data,
+        catalogToken,
         draft: spec,
         pendingIds: [],
         userInput: saved.searchSpec.userInput || "",
@@ -4516,15 +5320,30 @@
         llmResponse: saved.searchSpec.llmResponse,
         systemPromptHash: saved.searchSpec.systemPromptHash,
         // Segment ids are `<session>_<window start>`, so they only carry over within a dataset.
-        excludedSegmentIds: sameDataset ? saved.reproducibility?.excludedSegmentIds ?? [] : [],
+        excludedSegmentIds: sameDataset ? savedExcluded : [],
       };
-      pendingReuseWeights = saved.reproducibility?.rankingWeights
+      const { attributes: reuseAttrs, weights: reuseDefaultWeights } = specWeights(spec, featureCatalog, selection.data.length);
+      if (Array.isArray(savedWeights) && savedWeights.length === reuseDefaultWeights.length) {
+        specWeightState = {
+          reference: selection.data,
+          attributeIdsSig: attributeIdsSignature(spec.attributes),
+          prioritiesSig: prioritySignature(spec.attributes),
+          attributes: reuseAttrs,
+          weights: [...savedWeights],
+          locked: reuseDefaultWeights.map(() => false),
+          history: [],
+          isFeedbackActive: !weightsEqual(savedWeights, reuseDefaultWeights),
+        };
+      } else {
+        specWeightState = null;
+      }
+      pendingReuseWeights = savedWeights
         ? {
             reference: selection.data,
             prioritySig: prioritySignature(spec.attributes),
-            weights: saved.reproducibility.rankingWeights,
+            weights: savedWeights,
             // Replay is only meaningful where segment ids mean the same thing.
-            history: sameDataset ? saved.reproducibility.rankingHistory ?? null : null,
+            history: sameDataset ? saved.reproducibility?.rankingHistory ?? null : null,
           }
         : null;
       // The chart may already be mounted (no chartLoaded event) or still rendering.
@@ -4609,6 +5428,8 @@
 
   function handleDatasetChange(event) {
     const value = event.target.value;
+    catalogToken = null;
+    if (searchSpec?.mode === "spec" || isReranking) invalidatePendingRanking();
     selectedDataset = value;
     window.location.href = `${window.location.pathname}?dataset=${selectedDataset}`;
   }
@@ -4824,36 +5645,49 @@
   }
 
   function generateBarchartSelection(sessionData, barChartXAxis) {
+    const segments = sessionData?.segments;
+    if (!Array.isArray(segments) || !segments.length) return {};
     if (barChartXAxis === "progress") {
+      const mids = segments
+        .filter((s) => Number.isFinite(s?.start_progress) && Number.isFinite(s?.end_progress))
+        .map((s) => ((s.start_progress + s.end_progress) / 2) * 100);
+      if (!mids.length) return {};
+      const clampPct = (v) => Math.min(100, Math.max(0, v));
       return {
-        progressMin:
-          ((sessionData.segments[0].start_progress +
-            sessionData.segments[0].end_progress) /
-            2) *
-          100,
-        progressMax:
-          ((sessionData.segments[sessionData.segments.length - 1]
-            .start_progress +
-            sessionData.segments[sessionData.segments.length - 1]
-              .end_progress) /
-            2) *
-          100,
+        progressMin: clampPct(Math.min(...mids)),
+        progressMax: clampPct(Math.max(...mids)),
       };
     } else if (barChartXAxis === "time") {
+      const mids = segments
+        .filter((s) => Number.isFinite(s?.start_time) && Number.isFinite(s?.end_time))
+        .map((s) => (s.start_time + s.end_time) / 2 / 60);
+      if (!mids.length) return {};
       return {
-        timeMin:
-          (sessionData.segments[0].start_time +
-            sessionData.segments[0].end_time) /
-          2 /
-          60,
-        timeMax:
-          (sessionData.segments[sessionData.segments.length - 1].start_time +
-            sessionData.segments[sessionData.segments.length - 1].end_time) /
-          2 /
-          60,
+        timeMin: Math.max(0, Math.min(...mids)),
+        timeMax: Math.max(0, Math.max(...mids)),
       };
     }
     return {};
+  }
+
+  let resultCardClickSeq = 0;
+  async function handleSearchResultCardClick(sessionData, event) {
+    if (event?.target?.closest?.("button")) return;
+    if (!sessionData?.sessionId) return;
+    const seq = ++resultCardClickSeq;
+    await handleContainerClick({ detail: { sessionId: sessionData.sessionId } });
+    if (seq !== resultCardClickSeq) return;
+    if (!Array.isArray(sessionData.segments) || !sessionData.segments.length) return;
+    await tick();
+    if (seq !== resultCardClickSeq || get(clickSession)?.sessionId !== sessionData.sessionId) return;
+    const nextSelection = {
+      ...generateBarchartSelection(sessionData, "progress"),
+      ...generateBarchartSelection(sessionData, "time"),
+      segmentTimes: sessionData.segments.map((s) => [s.start_time, s.end_time]),
+      selectionSource: "searchResult",
+    };
+    lastSharedSelection = nextSelection;
+    sharedSelection = nextSelection;
   }
 
   async function handleLoadMoreResults() {
@@ -4918,23 +5752,73 @@
 
   async function rerankSpecResults(detail) {
     const state = specRankState;
-    if (!state || state.reference !== detail.reference || !detail.draft) return;
+    if (!state || state.reference !== detail.reference || !detail.draft ||
+        state.filterSig !== filterSignature(detail)) return;
     const seq = specRerankRunner.nextSeq();
     isReranking = true;
     isLoadingMore = false;
     try {
-      await specRerankRunner.run(detail.draft, state, async (finalScore) => {
-        if (specRankState !== state) return;
-        weights.set(weightsFromSpec(detail.draft));
+      const { attributes: nextAttrs, weights: rawWeights } = specWeights(
+        detail.draft,
+        state.options.catalog,
+        state.referenceBlocks.length,
+      );
+      let nextWeights = rawWeights;
+      if (
+        Array.isArray(state.locked) &&
+        state.locked.some(Boolean) &&
+        state.locked.length === rawWeights.length
+      ) {
+        let lockedSum = 0;
+        let unlockedRawSum = 0;
+        const unlockedIndices = [];
+        nextWeights = rawWeights.map((w, i) => {
+          if (state.locked[i]) {
+            const lockedVal = Number.isFinite(state.weights?.[i]) ? state.weights[i] : w;
+            lockedSum += lockedVal;
+            return lockedVal;
+          }
+          unlockedIndices.push(i);
+          unlockedRawSum += w;
+          return w;
+        });
+        if (unlockedIndices.length > 0) {
+          const remaining = Math.max(0, 1 - lockedSum);
+          if (unlockedRawSum > 0) {
+            for (const i of unlockedIndices) {
+              nextWeights[i] = (rawWeights[i] / unlockedRawSum) * remaining;
+            }
+          } else {
+            const equalShare = remaining / unlockedIndices.length;
+            for (const i of unlockedIndices) {
+              nextWeights[i] = equalShare;
+            }
+          }
+        }
+      }
+      await specRerankRunner.run(detail.draft, { ...state, weightsOverride: nextWeights }, async (finalScore) => {
+        if (specRankState !== state || state.reference !== specInterpretation?.reference ||
+            state.filterSig !== filterSignature(specInterpretation)) return;
         rankHistory = null; // priorities redefine the weighting, so the old history no longer applies
-        feedbackRankState = {
-          patternVectors: state.patternVectors,
-          currentVector: state.currentVector,
-          rejected: feedbackRankState?.rejected ?? [],
-        };
-        const fullData = finalScore.map(([segmentId]) => state.idToData[segmentId]);
+        specRankHistory = null;
+        const nextHistory = pushRankHistory(state);
+        const variable = isVariableSpecSearch(searchSpec);
+        const fullData = variable
+          ? mergeOverlappingWindows(finalScore.map(([id]) => state.metadata.get(id)), {
+            spec: detail.draft, removedIds: removedResultIds,
+          }).map(({ segmentId }) => state.idToData[segmentId])
+          : finalScore
+            .filter(([segmentId]) => !removedResultIds.has(segmentId))
+            .map(([segmentId]) => state.idToData[segmentId]);
+        if (variable) searchCount = fullData.length;
         specRankState = {
           ...state,
+          spec: detail.draft,
+          attributes: nextAttrs,
+          weights: nextWeights,
+          weightHistory: nextHistory,
+          isFeedbackActive: false,
+          distances: new Map(finalScore),
           prioritiesSignature: prioritySignature(detail.draft.attributes),
         };
         if (searchSpec?.mode === "spec") {
@@ -4943,7 +5827,8 @@
             spec: { ...searchSpec.spec, attributes: detail.draft.attributes },
           };
         }
-        if (fullData.length > 0) {
+        if (variable && fullData.length && get(showResultCount) === 0) showResultCount.set(Math.min(15, fullData.length));
+        if (variable || fullData.length) {
           await patternDataLoad(fullData, Math.max(30, get(showResultCount)), seq);
         }
       }, seq);
@@ -4955,28 +5840,40 @@
   }
 
   function handleSpecState({ detail }) {
-    if (!specEnabled || !Object.values(selectedPatterns).some((pattern) => pattern.data === detail.reference)) return;
-    const prevDraft = specInterpretation?.draft ?? null;
+    if (!specEnabled || !catalogToken || detail.catalogToken !== catalogToken ||
+        !Object.values(selectedPatterns).some((pattern) => pattern.data === detail.reference)) return;
     const prevFilterSig = filterSignature(specInterpretation);
+    // A length edit also needs a comparison point before the first search.
+    if (detail.editedLengths && prevFilterSig && specInterpretation.reference === detail.reference &&
+        lastSearchedFilterSig?.reference !== detail.reference) {
+      lastSearchedFilterSig = { reference: detail.reference, sig: prevFilterSig };
+    }
     specInterpretation = detail;
     if (detail.pending) lastSearchedFilterSig = null;
     if (detail.pending) {
       specRankState = null;
+      specWeightState = null;
       if (searchSpec?.mode === "spec" || isReranking) {
         invalidatePendingRanking();
         if (isSearch === 1) isSearch = 0;
       }
       return;
     }
-    if (prevFilterSig && prevFilterSig !== filterSignature(detail)) {
-      specRankState = null;
+    if (
+      specWeightState &&
+      specWeightState.reference === detail.reference &&
+      (attributeIdsSignature(detail.draft?.attributes) !== specWeightState.attributeIdsSig ||
+        prioritySignature(detail.draft?.attributes) !== specWeightState.prioritiesSig)
+    ) {
+      specWeightState = null;
     }
     if (
       specRankState &&
       specRankState.reference === detail.reference &&
+      specRankState.filterSig === filterSignature(detail) &&
       searchSpec?.mode === "spec" &&
       isSearch === 2 &&
-      shouldRerankSpec(prevDraft, detail.draft, specRankState)
+      shouldRerankSpec(null, detail.draft, specRankState)
     ) {
       rerankSpecResults(detail);
     }
@@ -5201,6 +6098,8 @@
                   isImporting = true;
                   try {
                     await triggerImport();
+                  } catch {
+                    alert("Could not import this file.");
                   } finally {
                     isImporting = false;
                   }
@@ -5816,6 +6715,10 @@
                             {#key specEnabled ? pattern.data : null}
                               <Interpreter
                                 {pattern}
+                                {featureCatalog}
+                                {getCatalogToken}
+                                xAxisField={barChartXAxis}
+                                yAxisField={barChartYAxis}
                                 initialInput={specInterpretation?.reference === pattern.data ? specInterpretation.userInput || "" : ""}
                                 on:parsedFilters={handleInterpreterFilters}
                                 on:display={handleInterpreterDisplay}
@@ -5826,7 +6729,11 @@
                           </div>
                         </div>
                         <div style="margin-top: 8px">
+                          {#if specEnabled && catalogToken?.errors.length}
+                            <div class="refine-notice" role="status">This dataset's feature list could not be read; the default list is used.</div>
+                          {/if}
                           <ExplanationList
+                            {featureCatalog}
                             exp_result={specEnabled ? null : exp_result}
                             interpretation={specEnabled && specInterpretation?.reference === pattern.data ? specInterpretation : null}
                             disabled={isRankingBusy}
@@ -5836,7 +6743,11 @@
                               specInterpretation?.reference === pattern.data &&
                               lastSearchedFilterSig.sig !== filterSignature(specInterpretation)
                             )}
+                            weightState={specEnabled ? activeWeightStateFor(pattern.data, specRankState, specWeightState, searchSpec?.mode) : null}
                             on:specState={handleSpecState}
+                            on:weightEdit={handleWeightEdit}
+                            on:weightLock={handleWeightLock}
+                            on:weightUndo={handleWeightUndo}
                           />
                         </div>
                         
@@ -5975,35 +6886,56 @@
                       <!-- {/if} -->
                     <!-- </div> -->
                   <!-- {/if} -->
-                  {#if $patternDataList.length > 0 && isSearch == 2}
+                  {#if isSearch == 2 && ($patternDataList.length > 0 ||
+                    (isVariableSpecSearch(searchSpec) && loadedResultCount < allSearchResults.length))}
                     <div
                       style="display: flex; justify-content: space-between; align-items: center;"
                     >
                       <span>Search Results</span>
                       <span style="font-size: 12px; color: #666;">
-                        Showing {Math.min(
+                        Showing {Math.max(0, Math.min(
                           $showResultCount,
                           $patternDataList.length,
-                        )} of {allSearchResults.length} results
+                        ))} of {Math.max(0, displayedResultCount(searchSpec, allSearchResults, removedResultIds))} results
                         {#if loadedResultCount < allSearchResults.length}
-                          (Loaded {loadedResultCount})
+                          (Loaded {isVariableSpecSearch(searchSpec) ? $patternDataList.length : loadedResultCount})
                         {/if}
                       </span>
                     </div>
                     {#each $patternDataList as sessionData, index (sessionData.segmentId)}
                       {#if index < $showResultCount}
-                        <div class="search-result-container" data-segment-id={sessionData.segmentId}>
+                        <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+                        <div
+                          class="search-result-container"
+                          data-segment-id={sessionData.segmentId}
+                          on:click={(e) => handleSearchResultCardClick(sessionData, e)}
+                        >
                           <div
-                            style="font-size: 13px; margin-bottom: 4px; margin-left: 8px; position: relative;"
+                            style="font-size: 13px; margin-bottom: 4px; margin-left: 8px; position: relative; display: flex; align-items: center; justify-content: space-between; padding-right: 4px;"
                           >
                             <strong>{sessionData.sessionId}</strong>
-                            <button
-                              class="close-button"
-                              disabled={isRankingBusy || isLoadingMore || isSaving}
-                              style="position: absolute; top:0px; right:0px; background-color: initial;"
-                              on:click={() =>
-                                removepattern(sessionData.segmentId)}>×</button
-                            >
+                            <span style="display: inline-flex; align-items: center; gap: 4px;">
+                              {#if searchSpec?.mode === "spec"}
+                                <button
+                                  type="button"
+                                  class="close-button keep-button"
+                                  class:kept={keptResultIds.has(sessionData.segmentId)}
+                                  title={keptResultIds.has(sessionData.segmentId) ? "Unmark kept" : "Keep (mark positive example)"}
+                                  aria-label="Keep result"
+                                  aria-pressed={keptResultIds.has(sessionData.segmentId)}
+                                  disabled={isRankingBusy || isLoadingMore || isSaving}
+                                  on:click|stopPropagation={() => toggleKeepPattern(sessionData.segmentId)}
+                                >✓</button>
+                              {/if}
+                              <button
+                                type="button"
+                                class="close-button"
+                                title={searchSpec?.mode === "spec" ? "Reject and update ranking" : "Remove result"}
+                                aria-label="Reject result"
+                                disabled={isRankingBusy || isLoadingMore || isSaving}
+                                on:click|stopPropagation={() => removepattern(sessionData.segmentId)}
+                              >×</button>
+                            </span>
                           </div>
                           <div style="display: flex; align-items: flex-start">
                             {#if frozenSegmentIds.has(sessionData.segmentId) && barPreviewImageBySegmentId[sessionData.segmentId] && linePreviewImageBySegmentId[sessionData.segmentId]}
@@ -6098,14 +7030,16 @@
                       <div
                         style="display: flex; justify-content: center; margin-top: 10px;"
                       >
-                        <button
-                          class="search-pattern-button"
-                          style="margin-right: 10px;"
-                          disabled={isRankingBusy}
-                          on:click={openSavePanel}
-                        >
-                          Save NOW Pattern
-                        </button>
+                        {#if $patternDataList.length > 0}
+                          <button
+                            class="search-pattern-button"
+                            style="margin-right: 10px;"
+                            disabled={isRankingBusy}
+                            on:click={openSavePanel}
+                          >
+                            Save NOW Pattern
+                          </button>
+                        {/if}
 
                         <button
                           class="search-pattern-button"
@@ -6115,7 +7049,7 @@
                           {isLoadingMore ? "Loading..." : "More Results"}
                         </button>
                       </div>
-                    {:else}
+                    {:else if $patternDataList.length > 0}
                       <div style="text-align: center;">
                         <button
                           class="search-pattern-button"
@@ -6185,6 +7119,9 @@
         color={colorInput}
         displayedCount={saveDefaultCount}
         maxCount={saveMaxCount}
+        isSpecSearch={saveIsSpec}
+        defaultThreshold={saveDefaultThreshold}
+        specCandidates={saveSpecCandidates}
         busy={isSaving || isLoadingMore || isRankingBusy}
         error={saveError}
         on:save={handleSave}
@@ -6264,10 +7201,10 @@
                     id="refine-pattern"
                     bind:value={refineText}
                     placeholder="Describe what to change…"
-                    disabled={Boolean(refineRequest)}
+                    disabled={Boolean(refineRequest || refineApply)}
                     rows="3"
                   ></textarea>
-                  <button class="search-pattern-button" disabled={Boolean(refineRequest) || !refineText.trim()}>
+                  <button class="search-pattern-button" disabled={Boolean(refineRequest || refineApply) || !refineText.trim()}>
                     {refineRequest ? "Refining…" : "Refine"}
                   </button>
                   {#if refineError}
@@ -6275,6 +7212,19 @@
                   {:else if refineMessage}
                     <div class="refine-notice" role="status">
                       <strong>Unable to apply change:</strong> {refineMessage}
+                    </div>
+                  {/if}
+                  {#if refinePreview}
+                    <div role="status">
+                      {#if refinePreview.lines.length}
+                        <ul>{#each refinePreview.lines as line}<li>{line}</li>{/each}</ul>
+                        <button type="button" class="search-pattern-button" disabled={Boolean(refineRequest || refineApply)}
+                          on:click={handleApplyRefine}>Apply and search</button>
+                      {:else}
+                        <p>No change.</p>
+                      {/if}
+                      <button type="button" class="search-pattern-button" disabled={Boolean(refineApply)}
+                        on:click={() => { refinePreview = null; refineError = ""; }}>Cancel</button>
                     </div>
                   {/if}
                 </form>
@@ -6532,7 +7482,7 @@
 
         {#if showMulti}
           <!-- A reference from another dataset is shown in the search panel only. -->
-          {#if $clickSession && !$clickSession.savedFromDataset}
+          {#if $clickSession?.sessionId && !$clickSession.savedFromDataset}
             <div style="margin-top: 50px; margin-bottom: 0px;">
               {#if !loadedMap[$clickSession.sessionId]}
                 <SkeletonLoading />
@@ -7567,6 +8517,7 @@
     border-radius: 8px;
     margin-top: 10px;
     margin-bottom: 10px;
+    cursor: pointer;
   }
 
   .search-result-container:hover {
@@ -7781,5 +8732,15 @@
 
   .sortable-header.disabled span {
     color: #999 !important;
+  }
+
+  .keep-button {
+    font-size: 16px;
+  }
+
+  .keep-button.kept {
+    color: #137a7f;
+    background-color: #e6f4f4;
+    font-weight: 700;
   }
 </style>
