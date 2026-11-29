@@ -50,6 +50,25 @@
     }, pendingIds.filter((pendingId) => !idSet.has(pendingId)));
   }
 
+  // Dropping the required events also drops the rules and ranking attributes that point at them.
+  const mentionsAnchor = (value, ids) => Boolean(value) && typeof value === "object" &&
+    Object.entries(value).some(([key, inner]) => (key === "anchor_id" && ids.has(inner)) || mentionsAnchor(inner, ids));
+
+  function removeEvents() {
+    if (disabled) return;
+    const ids = new Set(draft.span.anchors.map(({ id }) => id));
+    const constraints = draft.constraints.filter((clause) => !mentionsAnchor(clause, ids));
+    const attributes = draft.attributes.filter((attr) => !mentionsAnchor(attr, ids));
+    const kept = new Set([...constraints, ...attributes].map(({ id }) => id));
+    update({
+      ...draft,
+      span: { ...draft.span, anchors: [], gaps: [] },
+      constraints,
+      attributes,
+      explanations: draft.explanations.filter(({ target_id }) => kept.has(target_id)),
+    }, pendingIds.filter((pendingId) => kept.has(pendingId)));
+  }
+
   function setGroupPriority(group, nextPriority) {
     if (disabled || (!group.mixed && group.priority === nextPriority)) return;
     update({
@@ -207,6 +226,21 @@
     }
 
     const rows = [];
+    // Anchors are hard requirements too: every result must contain these events in this order.
+    const anchors = draft.span?.anchors ?? [];
+    if (anchors.length) {
+      const isWriter = (a) => a.predicate?.feature_id === "source" && a.predicate.operator === "=";
+      const maxGap = Math.max(0, ...(draft.span.gaps ?? []).map((gap) => gap.max_blocks ?? 0));
+      rows.push({
+        key: "anchors",
+        kind: "anchors",
+        feature: "source",
+        badge: anchors.every(isWriter) ? featureLabel("source") : "Events",
+        ids: [],
+        text: `Must contain, in order: ${anchors.map((a) => isWriter(a) ? sourceLabel(a.predicate.value) : formatPredicate(a.predicate, featureLabel)).join(" → ")}`,
+        details: maxGap > 0 ? [`Up to ${maxGap} other ${maxGap === 1 ? "block" : "blocks"} may appear between them.`] : [],
+      });
+    }
     if (singleSourceClauses.length > 0) {
       singleSourceClauses.sort((a, b) => (a.off ?? 999) - (b.off ?? 999));
       const parts = singleSourceClauses.map(({ clause }) => formatConstraint(clause, anchorsById, featureLabel));
@@ -261,12 +295,13 @@
     const grouped = new Map();
     attributes.forEach((attr, idx) => {
       const feature = attr.feature_id;
-      const suffix = feature === "source" ? "" : rankingSuffix(attr);
-      const key = `${feature}:${suffix}`;
-      const label = feature === "source" ? "Writer order" : featureLabel(feature);
+      // One weight per feature: block-level, whole-pattern and trend attributes of the same
+      // feature share a row (their individual descriptions stay in `details`).
+      const key = feature;
+      const label = featureLabel(feature);
       const timing = feature === "time" ? " (share of writing time)" : "";
       const group = grouped.get(key) ?? {
-        key, feature, label: `${label}${timing}${suffix}`,
+        key, feature, label: `${label}${timing}`,
         ids: [], indices: [], priorities: new Set(), units: 0, weight: 0, lockedCount: 0, details: [],
       };
       group.ids.push(attr.id);
@@ -299,6 +334,12 @@
     const remaining = 100 - rows.reduce((sum, row) => sum + row.weightPct, 0);
     for (const row of [...rows].sort((a, b) => b.remainder - a.remainder).slice(0, Math.max(0, remaining))) row.weightPct++;
     return rows;
+  })();
+
+  $: rankingNote = (() => {
+    const names = ranking.attributes.map((attr) => featureLabel(attr.feature_id) + rankingSuffix(attr));
+    if (!names.length) return "No ranking rules: results are shown in their original order.";
+    return `No ranking rules: results are ranked by ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`}, equally.`;
   })();
 
   function handleManualWeightInput(group, event) {
@@ -479,9 +520,6 @@
           on:change={changeLengths} />
         Allow nearby lengths
       </label>
-      {#if isEdited}
-        <span class="edited-pill">Changed (click Search)</span>
-      {/if}
     </div>
 
     {#if interpretation?.originalUserInput}
@@ -493,31 +531,10 @@
       </div>
     {/if}
 
-    {#if draft.span.anchors.length}
-      <div class="spec-section">
-        <div class="section-label">Events</div>
-        {#each draft.span.anchors as event (event.id)}
-          <div class="spec-row"><div class="spec-body">
-            {formatEvent(event, anchorsById, featureLabel)}
-            <div class="spec-details">Found in each result, in this order.</div>
-          </div></div>
-        {/each}
-      </div>
-    {/if}
-    {#if draft.span.gaps.length}
-      <div class="spec-section">
-        <div class="section-label">Between events</div>
-        {#each draft.span.gaps as gap}
-          <div class="spec-row"><div class="spec-body">
-            {blockCount(gap.min_blocks, gap.max_blocks)} between {formatBlockRef({ anchor_id: gap.left }, anchorsById)} and {formatBlockRef({ anchor_id: gap.right }, anchorsById)}
-            {#if !gap.constrain_intermediate && hasWholePatternFilter}<div class="spec-details">Blocks in between, other than the events, are not counted by the whole-pattern filters (counts, totals, trends).</div>{/if}
-          </div></div>
-        {/each}
-      </div>
-    {/if}
-
     <div class="spec-section">
-      <div class="section-label">Filters</div>
+      <div class="section-header">
+        <div class="section-label">Filters</div>
+      </div>
       {#if filterView.length === 0}
         <div class="empty-note">No filters applied.</div>
       {:else}
@@ -582,16 +599,18 @@
               {/if}
               {#each row.details as detail}<div class="spec-details">{detail}</div>{/each}
             </div>
-            <button
-              type="button"
-              class="remove-chip"
-              disabled={disabled}
-              aria-label="Remove filter"
-              title="Remove filter"
-              on:click={() => removeConstraints(row.ids)}
-            >
-              ×
-            </button>
+            {#if row.ids?.length || row.kind === "anchors"}
+              <button
+                type="button"
+                class="remove-chip"
+                disabled={disabled}
+                aria-label="Remove filter"
+                title={row.kind === "anchors" ? "Remove the required events (and any rules or ranking that refer to them)" : "Remove filter"}
+                on:click={() => (row.kind === "anchors" ? removeEvents() : removeConstraints(row.ids))}
+              >
+                ×
+              </button>
+            {/if}
           </div>
         {/each}
       {/if}
@@ -601,31 +620,15 @@
       <div class="section-header">
         <div class="section-label">Ranking</div>
         {#if canUndoWeights}
-          <button
-            type="button"
-            class="ghost-mini-btn"
-            {disabled}
-            title="Restore previous ranking weights"
-            on:click={() => dispatch("weightUndo")}
-          >
-            Undo
-          </button>
+          <button type="button" class="ghost-mini-btn" {disabled} title="Restore previous ranking weights" on:click={() => dispatch("weightUndo")}>Undo</button>
         {/if}
       </div>
       {#if rankingGroups.length === 0}
-        {@const names = ranking.attributes.map((attr) => featureLabel(attr.feature_id) + rankingSuffix(attr))}
-        <div class="empty-note">{names.length
-          ? `No ranking rules: results are ranked by ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`}, equally.`
-          : "No ranking rules: results are shown in their original order."}</div>
+        <div class="empty-note">{rankingNote}</div>
       {:else}
         {#each rankingGroups as group (group.key)}
           <div class="spec-row rank-row">
-            <span
-              class="feature-badge"
-              style="background: {featureStyleMap[group.feature]?.bg ?? '#eef2f5'}; color: {featureStyleMap[group.feature]?.color ?? '#334155'};"
-            >
-              {group.label}
-            </span>
+            <span class="feature-badge" style="background: {featureStyleMap[group.feature]?.bg ?? '#eef2f5'}; color: {featureStyleMap[group.feature]?.color ?? '#334155'};">{group.label}</span>
             <div class="rank-meta">
               {#if rankingGroups.length === 1}
                 <span class="weight-pct">{group.weightPct}%</span>
@@ -672,9 +675,9 @@
                 <button
                   type="button"
                   class="seg-btn"
-                  class:active={!group.mixed && group.priority === "primary"}
+                  class:active={group.priority === "primary"}
                   disabled={disabled}
-                  aria-pressed={!group.mixed && group.priority === "primary"}
+                  aria-pressed={group.priority === "primary"}
                   title="Set Primary ranking priority (2× weight)"
                   on:click={() => setGroupPriority(group, "primary")}
                 >
@@ -683,9 +686,9 @@
                 <button
                   type="button"
                   class="seg-btn"
-                  class:active={!group.mixed && group.priority === "secondary"}
+                  class:active={group.priority === "secondary"}
                   disabled={disabled}
-                  aria-pressed={!group.mixed && group.priority === "secondary"}
+                  aria-pressed={group.priority === "secondary"}
                   title="Set Secondary ranking priority (1× weight)"
                   on:click={() => setGroupPriority(group, "secondary")}
                 >
@@ -693,7 +696,6 @@
                 </button>
               </div>
             {/if}
-            <div class="rank-details">{#each group.details as detail}<div class="spec-details">{detail}</div>{/each}</div>
           </div>
         {/each}
       {/if}
@@ -984,13 +986,6 @@
     justify-content: space-between;
     gap: 8px;
   }
-
-  .rank-row {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-  }
-
-  .rank-details { grid-column: 1 / -1; }
 
   .rank-meta {
     flex: 1;

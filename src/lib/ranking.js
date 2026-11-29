@@ -184,7 +184,22 @@ export function specWeights(spec, catalog = loadFeatureCatalog(undefined).catalo
     (attr.priority === "primary" || attr.priority === "secondary") &&
     (attr.feature_id === "source" ? isSourceOrderAttribute(attr) : isNumericDescriptor(catalog, attr.feature_id)));
   if (attributes.length) {
-    const raw = attributes.map(({ priority }) => priority === "primary" ? 2 : 1);
+    // Priority is set per feature (the interface shows one row per feature): a Primary feature gets
+    // twice the share of a Secondary one however many attributes describe it, and that share is split
+    // evenly among the feature's attributes.
+    const unitOf = ({ priority }) => priority === "primary" ? 2 : 1;
+    const byFeature = new Map();
+    for (const attr of attributes) {
+      const group = byFeature.get(attr.feature_id) ?? [];
+      group.push(attr);
+      byFeature.set(attr.feature_id, group);
+    }
+    const raw = attributes.map((attr) => {
+      const group = byFeature.get(attr.feature_id);
+      const groupUnits = group.some((entry) => entry.priority === "primary") ? 2 : 1;
+      const groupRaw = group.reduce((sum, entry) => sum + unitOf(entry), 0);
+      return unitOf(attr) / groupRaw * groupUnits;
+    });
     const total = raw.reduce((a, b) => a + b, 0);
     return { attributes, weights: raw.map((w) => w / total), isFallback: false };
   }

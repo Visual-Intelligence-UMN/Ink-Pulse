@@ -506,6 +506,20 @@
         if (!bound.ok) {
           throw new Error(`Anchor binding failed: ${bound.errors.join("; ")}`);
         }
+        // One block that can be copied from the console when checking how a description was interpreted.
+        console.log("Interpreter output (copy this):\n" + JSON.stringify({
+          description: userInput,
+          selectedBlocks: catalogBlocks.map(({ source, start_progress, end_progress, residual_vector_norm }, i) =>
+            ({ block: i + 1, source, progress: +(end_progress - start_progress).toFixed(4), semantic_change: residual_vector_norm })),
+          rawModelResponse: revised.llmResponse,
+          finalSpec: {
+            span: bound.spec.span,
+            constraints: bound.spec.constraints,
+            attributes: bound.spec.attributes,
+            unresolved: bound.spec.unresolved,
+            assumptions: bound.spec.assumptions,
+          },
+        }, null, 2));
         dispatch("specState", {
           reference: rawPatternBlocks,
           catalogToken,

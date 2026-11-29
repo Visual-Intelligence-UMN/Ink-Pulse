@@ -10,31 +10,32 @@
   export let busy = false;
   export let error = "";
   export let isSpecSearch = false;
-  export let defaultThreshold = 0;
   export let specCandidates = [];
-  let count = displayedCount;
-  let threshold = defaultThreshold;
-  let directThreshold = false;
+  // A spec search starts with both inputs empty; whichever the analyst edited last decides the cutoff.
+  let count = isSpecSearch ? null : displayedCount;
+  let threshold = null;
+  let lastEdited = null;
   $: countValid = Number.isInteger(count) && count >= 1 && count <= maxCount;
-  $: activeThreshold = directThreshold
-    ? threshold
-    : (countValid ? specCandidates[count - 1]?.distance : Number.NaN);
-  $: thresholdSummary = isSpecSearch
+  $: thresholdValid = Number.isFinite(threshold) && threshold >= 0;
+  $: countCutoff = countValid ? specCandidates[count - 1]?.distance : Number.NaN;
+  $: activeThreshold = (() => {
+    const fromThreshold = thresholdValid ? threshold : Number.NaN;
+    const first = lastEdited === "count" ? countCutoff : fromThreshold;
+    const second = lastEdited === "count" ? fromThreshold : countCutoff;
+    return Number.isFinite(first) ? first : second;
+  })();
+  $: thresholdSummary = isSpecSearch && Number.isFinite(activeThreshold)
     ? summarizeThresholdSelection(specCandidates, activeThreshold)
     : null;
-  $: validCount = isSpecSearch
-    ? (directThreshold || countValid) && Boolean(thresholdSummary?.valid)
-    : countValid;
+  $: finiteScores = specCandidates.map((c) => c?.distance).filter(Number.isFinite);
+  $: scoreRange = finiteScores.length
+    ? `scores run from ${formatDistance(Math.min(...finiteScores))} to ${formatDistance(Math.max(...finiteScores))}`
+    : "";
+  $: validCount = isSpecSearch ? Boolean(thresholdSummary?.valid) : countValid;
 
   const dispatch = createEventDispatcher();
   let nameInput = name;
   let colorInput = color;
-
-  function onDirectToggle(event) {
-    if (event.currentTarget.checked && countValid && Number.isFinite(specCandidates[count - 1]?.distance)) {
-      threshold = specCandidates[count - 1].distance;
-    }
-  }
 
   function save() {
     if (busy || !validCount) return;
@@ -50,32 +51,30 @@
 
 <div class="save-panel">
   <div class="save-panel-content">
-    <h3 style="text-align: center;">Save Pattern</h3>
+    <h3 style="text-align: center; margin-top: 0;">Save Pattern</h3>
     <div style="display: flex; flex-direction: column; gap: 1rem;">
       {#if isSpecSearch}
-        {#if directThreshold}
-          <label>
-            Distance threshold τ:
-            <input type="number" min="0" step="any" bind:value={threshold} disabled={busy} />
-          </label>
-          <p role="status" style="margin: 0; font-size: 0.9rem; color: #444;">
-            {thresholdSummary.resultCount} {thresholdSummary.resultCount === 1 ? "result" : "results"} across {thresholdSummary.sessionCount} {thresholdSummary.sessionCount === 1 ? "session" : "sessions"} (D ≤ {formatDistance(threshold)})
-          </p>
-        {:else}
-          <label>
-            Results to save:
-            <input type="number" min="1" max={maxCount} step="1" bind:value={count} disabled={busy} />
-            <small>(max {maxCount})</small>
-          </label>
-          <p role="status" style="margin: 0; font-size: 0.85rem; color: #555;">
-            τ = {formatDistance(activeThreshold)} ({thresholdSummary.resultCount} {thresholdSummary.resultCount === 1 ? "result" : "results"}, {thresholdSummary.sessionCount} {thresholdSummary.sessionCount === 1 ? "session" : "sessions"})
-          </p>
-        {/if}
-        <label style="font-size: 0.85rem; color: #555; display: flex; align-items: center; gap: 0.4rem;">
-          <input type="checkbox" bind:checked={directThreshold} on:change={onDirectToggle} disabled={busy} />
-          Set threshold directly
+        <label>
+          Results to save:
+          <input type="number" min="1" max={maxCount} step="1" bind:value={count} disabled={busy}
+            on:input={() => (lastEdited = "count")} />
+          <small>(max {maxCount})</small>
         </label>
-        {#if thresholdSummary.resultCount > displayedCount}
+        <label>
+          Score threshold (D ≤):
+          <input type="number" min="0" step="any" bind:value={threshold} disabled={busy}
+            on:input={() => (lastEdited = "threshold")} />
+        </label>
+        <p role="status" style="margin: 0; font-size: 0.85rem; color: #555;">
+          {#if thresholdSummary?.valid}
+            Saves {thresholdSummary.resultCount} {thresholdSummary.resultCount === 1 ? "result" : "results"} across {thresholdSummary.sessionCount} {thresholdSummary.sessionCount === 1 ? "session" : "sessions"} (D ≤ {formatDistance(activeThreshold)})
+          {:else if Number.isFinite(activeThreshold)}
+            No results have a score at or below {formatDistance(activeThreshold)} ({scoreRange}). Raise the threshold.
+          {:else}
+            Enter a number of results or a score threshold ({scoreRange}). If you fill in both, the one you edited last is used.
+          {/if}
+        </p>
+        {#if thresholdSummary?.valid && thresholdSummary.resultCount > displayedCount}
           <p role="status">Includes results not yet displayed.</p>
         {/if}
       {:else}
@@ -129,7 +128,9 @@
     background: white;
     padding: 1.5rem;
     border-radius: 8px;
-    min-width: 300px;
+    width: 360px;
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
     z-index: 700;
   }

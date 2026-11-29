@@ -86,6 +86,7 @@
     buildReproducibility,
     checkSpecCompatibility,
     selectSearchMode,
+    formatDistance,
     shouldRerankSpec,
     USE_SPEC_INTERPRETER,
   } from "$lib/specSearch.js";
@@ -973,6 +974,26 @@
   let saveIsSpec = false;
   let saveDefaultThreshold = 0;
   let saveSpecCandidates = [];
+  // A search with no results says which rule is responsible: it reruns the query with each
+  // constraint left out in turn and prints how many windows each version finds.
+  function diagnoseEmptySpecSearch(db, spec, catalog, turns) {
+    const count = (constraints, span = spec.span) => {
+      try {
+        return runSpecSql(db, { ...spec, span, constraints }, catalog, { turns }).length;
+      } catch (error) {
+        return `error: ${error.message}`;
+      }
+    };
+    const { min_blocks: min, max_blocks: max } = spec.span;
+    console.warn(`Search found no results (span ${min}-${max} blocks, ${spec.constraints.length} constraints).`);
+    for (const clause of spec.constraints) {
+      const without = spec.constraints.filter((other) => other.id !== clause.id);
+      console.warn(`  without [${clause.id}] ${clause.type}/${clause.feature_id} ${JSON.stringify(clause.left)} ${clause.operator} ${JSON.stringify(clause.right)}: ${count(without)} windows`);
+    }
+    console.warn(`  no constraints at all: ${count([])} windows`);
+    console.warn(`  all constraints, span ${min}-${max + 2}: ${count(spec.constraints, { ...spec.span, max_blocks: max + 2 })} windows`);
+  }
+
   const getSpecResultDistance = (item) => {
     if (Number.isFinite(item?.distance)) return item.distance;
     const segmentId = Array.isArray(item) ? item[0]?.segmentId : item?.segmentId;
@@ -1065,6 +1086,22 @@
             distance: getSpecResultDistance(group),
           };
         });
+        // The session the pattern was selected from is hidden from the results but belongs to the saved group.
+        const refId = specRankState?.referenceId;
+        if (refId && !allPatternData.some((row) => row.sessionId === refId)) {
+          if (!sessionDataMap.has(refId)) await fetchDataSummary(refId).catch(() => {});
+          const refSession = get(storeSessionSummaryData).get(refId);
+          if (refSession) {
+            const segmentId = `${refId}_reference`;
+            allPatternData.push({
+              ...refSession,
+              sessionId: refId,
+              segments: specRankState.referenceBlocks.map((block) => ({ ...block, id: refId, segmentId })),
+              segmentId,
+              distance: 0,
+            });
+          }
+        }
       } else {
         // Load extra results without displaying additional cards.
         while (get(patternDataList).length < count && loadedResultCount < allSearchResults.length) {
@@ -1148,7 +1185,9 @@
       id: `pattern_${Date.now()}`,
       name,
       color,
+      // `dataset`: where the saved sessions are from. `referenceDataset`: where the selected region is from.
       dataset: selectedDataset,
+      referenceDataset: searchDetail?.referenceDataset ?? selectedDataset,
       pattern: processedSlice,
       metadata: {
         createdAt: Date.now(),
@@ -1341,7 +1380,11 @@
         if (!response.ok) throw new Error("Failed to fetch CSV data");
         const text = await response.text();
         const parsedData = Papa.parse(text, { header: true, skipEmptyLines: true }).data;
-        await fetchFeatureCatalog(dataset, () => readCatalogCSV(`${base}/dataset/${dataset}/feature_catalog.csv`));
+        // Bundled datasets use the shared catalog unless the dataset entry declares its own (`catalog: true`),
+        // which avoids a 404 request for a file that does not exist.
+        await fetchFeatureCatalog(dataset, datasetInfo.catalog
+          ? () => readCatalogCSV(`${base}/dataset/${dataset}/feature_catalog.csv`)
+          : async () => undefined);
 
         return parsedData;
       }
@@ -2367,6 +2410,9 @@
 
     searchDetail = {
       sessionId,
+      // Where the selected region comes from. It differs from the dataset being searched when a
+      // pattern saved elsewhere is re-used here.
+      referenceDataset: sessionData.referenceDataset ?? selectedDataset,
       data: sessionData.data,
       dataRange: sessionData.dataRange,
       count,
@@ -2545,6 +2591,7 @@
           specSessions.push({ sessionId, blocks: dataToProcess, sessionSpan: specSessionSpan(dataToProcess) });
           continue;
         }
+        if (sessionId === referenceId) continue;
         const segments = findSegments(dataToProcess, checks, count);
         const taggedSegments = segments.map((segment, index) =>
           segment.map((item) => ({
@@ -2556,6 +2603,7 @@
         results.push(...taggedSegments);
       }
       let finalScore, rankInputs, orderedIds = null, manualFeedbackState = null;
+      let referenceInDataset = false;
       const reuse = pendingReuseWeights;
       pendingReuseWeights = null;
       if (spec) {
@@ -2571,10 +2619,15 @@
           if (useDB || datasetInfo.source === "upload") specSegmentTable = table;
         }
         let rows;
-        try { rows = runSpecSql(table.db, spec, catalog, { anchorOffsets: true, rowNumbers: true,
-          turns: requiredTurnOrder(spec, reference) }); }
+        try {
+          const turns = requiredTurnOrder(spec, reference);
+          rows = runSpecSql(table.db, spec, catalog, { anchorOffsets: true, rowNumbers: true, turns });
+          if (!rows.length) diagnoseEmptySpecSearch(table.db, spec, catalog, turns);
+        }
         finally { if (table !== specSegmentTable) table.db.close(); }
         for (const { sessionId, start, len, anchorOffsets, rowNumber } of rows) {
+          // The session the analyst selected from would always match itself first.
+          if (sessionId === referenceId) continue;
           const { blocks: session, sessionSpan } = specSessions[rowNumber - 1];
           const segmentId = `${sessionId}_${start}_${len}`;
           const blocks = session.slice(start, start + len).map((block) => ({ ...block, id: sessionId, segmentId }));
@@ -2583,6 +2636,8 @@
           candidates.push({ ...row, blocks, sessionSpan });
           results.push(blocks);
         }
+        // Only a reference from this dataset can be added back to the saved group.
+        referenceInDataset = Boolean(referenceSessionBlocks);
         if (!referenceSessionBlocks) {
           console.warn("Reference session not found in segment results; using whole-session chart blocks.");
           referenceSessionBlocks = convertChartBlocksToCatalogBlocks(sessionData.wholeData).blocks;
@@ -2663,6 +2718,14 @@
           }
         }
         orderedIds = orderedIds.filter((id) => !removedResultIds.has(id));
+        console.log(`Pattern search: ${rows.length} windows matched the rules, ${candidates.length} candidates after leaving out the selected session, ${orderedIds.length} results after merging overlapping windows.`);
+        const bySegment = new Map(candidates.map((c) => [c.segmentId, c]));
+        console.log("Top results (writers H = human, A = AI):\n" + orderedIds.slice(0, 8).map((id, i) => {
+          const c = bySegment.get(id);
+          const writers = c.blocks.map((b) => (b.source === "user" ? "H" : "A")).join("");
+          const d = finalScore.find(([sid]) => sid === id)?.[1];
+          return `${i + 1}. ${id}  ${writers}  D=${formatDistance(d)}`;
+        }).join("\n"));
         rankInputs = {
           candidates,
           referenceBlocks: reference,
@@ -2708,6 +2771,7 @@
         feedbackRankState = null;
         specRankState = {
           reference: sessionData.data,
+          referenceId: referenceInDataset ? referenceId : null,
           filterSig: searchedFilterSig,
           ...rankInputs,
           metadata,
@@ -4017,9 +4081,11 @@
   }
 
   // Auto-log when configuration changes
+  let lastConfigLoggedDataset = null;
   $: if (barChartAttributeConfig && selectedDataset) {
-    // Triggered whenever barChartAttributeConfig or selectedDataset changes
-    if (Object.keys(barChartAttributeConfig).length > 0) {
+    // The config object is reassigned during loading, so log once per dataset.
+    if (Object.keys(barChartAttributeConfig).length > 0 && lastConfigLoggedDataset !== selectedDataset) {
+      lastConfigLoggedDataset = selectedDataset;
       console.log("Configuration updated for dataset:", selectedDataset);
     }
   }
@@ -5063,6 +5129,12 @@
       if (revised.error) { refineError = revised.error; return; }
       if (!revised.spec) { refineMessage = revised.unresolved.replace(/^unrepresentable:\s*/i, ""); return; }
       const spec = bindRefineSpec(revised.spec, catalog, convertChartBlocksToCatalogBlocks(selectedPatternForDetail.searchDetail.data).blocks);
+      console.log("Refine output (copy this):\n" + JSON.stringify({
+        request: userInput,
+        rawModelResponse: revised.llmResponse,
+        changes: describeSpecChanges(original, spec, catalog),
+        finalSpec: { span: spec.span, constraints: spec.constraints, attributes: spec.attributes, unresolved: spec.unresolved },
+      }, null, 2));
       refinePreview = { context, spec, lines: describeSpecChanges(original, spec, catalog),
         userInput, llmRequest, llmResponse: revised.llmResponse };
     } catch (error) {
@@ -5082,6 +5154,11 @@
     refineError = "";
     try {
       const selection = structuredClone(saved.searchDetail), { sessionId } = selection;
+      const referenceDataset = referenceDatasetOf(saved);
+      if (referenceDataset !== selectedDataset) {
+        refineError = `The selected region of this pattern comes from dataset "${referenceDataset}". Switch to that dataset to change and search with it, or use Reuse in search here.`;
+        return;
+      }
       const { blocks } = convertChartBlocksToCatalogBlocks(selection.data);
       const spec = bindRefineSpec(preview.spec, catalog, blocks);
       const compat = specCompatibility(spec, catalog, {
@@ -5180,6 +5257,10 @@
   // Saved feedback-updated weights waiting for the next search of the re-used reference.
   let pendingReuseWeights = null;
 
+  // Dataset a pattern's selected region comes from (older patterns: the dataset of the saved sessions).
+  const referenceDatasetOf = (saved) =>
+    saved?.searchDetail?.referenceDataset ?? saved?.referenceDataset ?? saved?.dataset;
+
   async function handleReusePattern(saved) {
     if (!saved) return;
     if (!catalogToken) {
@@ -5189,7 +5270,11 @@
     try {
       let sampleBlocks = null;
       let targetMeta = null;
-      const sameDataset = saved.dataset === selectedDataset;
+      // The selected region and the saved sessions can come from different datasets (a pattern saved
+      // elsewhere, re-used here, then saved again). Older patterns have one dataset for both.
+      const referenceDataset = referenceDatasetOf(saved);
+      const sameDataset = referenceDataset === selectedDataset; // can the reference session be opened here?
+      const resultsHere = saved.dataset === selectedDataset; // do saved result ids and history apply here?
       let sessionId = saved.searchDetail?.sessionId;
       if (!sameDataset) {
         // Sample blocks from a few sessions of the target dataset to verify required features.
@@ -5212,6 +5297,8 @@
       }
 
       const selection = structuredClone(saved.searchDetail);
+      // Remember where the region comes from, so a pattern saved from this search records it too.
+      selection.referenceDataset = referenceDataset;
       const spec = structuredClone(saved.searchSpec.spec);
       // The chart panel needs a current session; foreign references have none here.
       // Try the reference session first (same dataset), then fall back to other sessions.
@@ -5247,7 +5334,7 @@
           textElements: [],
           similarityData: rawBlocks,
           totalSimilarityData: rawBlocks,
-          savedFromDataset: saved.dataset,
+          savedFromDataset: referenceDataset,
         };
         contextId = sessionId;
       } else {
@@ -5277,6 +5364,15 @@
       showMulti = true;
       selectionMode = true;
       showPatternSearch = true;
+      // The session view stays on its skeleton until a chart reports it has loaded. If the charts
+      // for this session are already mounted they never report again, so do not wait for them.
+      const anchorId = session.sessionId;
+      if (!session.similarityData || Object.keys(barChartAttributeConfig).length === 0 || chartRefs[anchorId + "-barChart"]) {
+        loadedMap = { ...loadedMap, [anchorId]: true };
+      }
+      setTimeout(() => {
+        if (!loadedMap[anchorId]) loadedMap = { ...loadedMap, [anchorId]: true };
+      }, 2500);
       // Same dataset: go back to the session view. Another dataset: stay on the saved
       // pattern, since the search panel alone answers whether the pattern exists there.
       if (currentView === "pattern-detail" && sameDataset) handleBackFromDetail();
@@ -5320,7 +5416,7 @@
         llmResponse: saved.searchSpec.llmResponse,
         systemPromptHash: saved.searchSpec.systemPromptHash,
         // Segment ids are `<session>_<window start>`, so they only carry over within a dataset.
-        excludedSegmentIds: sameDataset ? savedExcluded : [],
+        excludedSegmentIds: resultsHere ? savedExcluded : [],
       };
       const { attributes: reuseAttrs, weights: reuseDefaultWeights } = specWeights(spec, featureCatalog, selection.data.length);
       if (Array.isArray(savedWeights) && savedWeights.length === reuseDefaultWeights.length) {
@@ -5343,7 +5439,7 @@
             prioritySig: prioritySignature(spec.attributes),
             weights: savedWeights,
             // Replay is only meaningful where segment ids mean the same thing.
-            history: sameDataset ? saved.reproducibility?.rankingHistory ?? null : null,
+            history: resultsHere ? saved.reproducibility?.rankingHistory ?? null : null,
           }
         : null;
       // The chart may already be mounted (no chartLoaded event) or still rendering.
@@ -5399,16 +5495,20 @@
   }
 
   function confirmDeletePattern() {
-    if (patternToDelete) {
-      searchPatternSet.update((patterns) =>
-        patterns.filter((p) => p.id !== patternToDelete.id),
-      );
-      if (currentView === "pattern-detail") {
-        handleBackFromDetail();
-      }
-      patternToDelete = null;
-    }
+    const target = patternToDelete;
+    patternToDelete = null;
     showDeleteConfirm = false;
+    if (!target) return;
+    // Leave the detail view first: otherwise every comparison chart redraws for the shrunken list
+    // while the page is still waiting on the deletion.
+    if (currentView === "pattern-detail") handleBackFromDetail();
+    // Rewriting the saved patterns is heavy (sessions, charts and feature tables are all stored),
+    // so let the new view paint before doing it.
+    requestAnimationFrame(() => setTimeout(() => {
+      searchPatternSet.update((patterns) =>
+        patterns.filter((p) => !(p.id === target.id && p.dataset === target.dataset)),
+      );
+    }, 0));
   }
 
   function cancelDeletePattern() {
@@ -5416,14 +5516,31 @@
     showDeleteConfirm = false;
   }
 
-  function handlePatternDetailRowClick(event) {
+  async function handlePatternDetailRowClick(event) {
     const { sessionData } = event.detail;
     if (selectedPatternForDetail && selectedPatternForDetail.dataset !== selectedDataset) {
       alert(`This session belongs to dataset "${selectedPatternForDetail.dataset}". Switch to that dataset to open it.`);
       return;
     }
-    handleContainerClick({ detail: { sessionId: sessionData.sessionId } });
+    const sessionId = sessionData.sessionId;
+    // Blocks of this session that belong to the saved pattern (counted when the pattern was saved).
+    const blocks = Array.isArray(sessionData.similarityData) ? sessionData.similarityData : [];
+    const counts = Array.isArray(sessionData.pattern_indices) ? sessionData.pattern_indices : [];
+    const covered = blocks.filter((_, i) => counts[i] > 0);
+    // The first run of neighbouring blocks is the window whose text is marked.
+    const firstRun = [];
+    for (let i = 0; i < blocks.length; i++) {
+      if (counts[i] > 0) firstRun.push(blocks[i]);
+      else if (firstRun.length) break;
+    }
+    await handleContainerClick({ detail: { sessionId } });
     handleBackFromDetail();
+    if (!covered.length) return;
+    // The charts and text panel are still mounting; retry briefly until they take the selection.
+    const token = ++windowFocusToken;
+    for (const delay of [150, 500, 1200]) {
+      setTimeout(() => focusWindowInSession(sessionId, covered, firstRun, token), delay);
+    }
   }
 
   function handleDatasetChange(event) {
@@ -5647,6 +5764,11 @@
   function generateBarchartSelection(sessionData, barChartXAxis) {
     const segments = sessionData?.segments;
     if (!Array.isArray(segments) || !segments.length) return {};
+    // The exact blocks of the window, so the chart highlights them and not a neighbour that only touches the range.
+    const exact = {
+      segmentTimes: segments.map((s) => [s.start_time, s.end_time]),
+      selectionSource: "searchResult",
+    };
     if (barChartXAxis === "progress") {
       const mids = segments
         .filter((s) => Number.isFinite(s?.start_progress) && Number.isFinite(s?.end_progress))
@@ -5656,6 +5778,7 @@
       return {
         progressMin: clampPct(Math.min(...mids)),
         progressMax: clampPct(Math.max(...mids)),
+        ...exact,
       };
     } else if (barChartXAxis === "time") {
       const mids = segments
@@ -5665,6 +5788,7 @@
       return {
         timeMin: Math.max(0, Math.min(...mids)),
         timeMax: Math.max(0, Math.max(...mids)),
+        ...exact,
       };
     }
     return {};
@@ -5680,14 +5804,51 @@
     if (!Array.isArray(sessionData.segments) || !sessionData.segments.length) return;
     await tick();
     if (seq !== resultCardClickSeq || get(clickSession)?.sessionId !== sessionData.sessionId) return;
+    focusWindowInSession(sessionData.sessionId, sessionData.segments);
+  }
+
+  // Show a matched window in the open session: its bars are highlighted in the bar chart, and the
+  // text panel jumps to the end of the window with the window's own text marked.
+  // `segments` are the window's blocks (progress 0-1, time in seconds); `textSegments` are the blocks
+  // whose text is marked (default: the same blocks).
+  let windowFocus = null; // { sessionId } while a matched window is highlighted
+  let windowFocusToken = 0; // bumped on every new focus or clear, so delayed retries can tell they are stale
+
+  // Clicking anywhere outside the session view and the result cards clears the highlight again.
+  function clearWindowFocusOnOutsideClick(event) {
+    if (!windowFocus) return;
+    if (event.target?.closest?.(".display-box, .search-result-container, .pattern-sessions-table, .save-panel")) return;
+    const { sessionId } = windowFocus;
+    windowFocus = null;
+    windowFocusToken++;
+    sharedSelection = null;
+    lastSharedSelection = null;
+    // Redraw the current frame without a marked block.
+    if (get(clickSession)?.sessionId === sessionId) applyPlaybackFrame(sessionId, playbackIndex);
+  }
+
+  function focusWindowInSession(sessionId, segments, textSegments = segments, token = null) {
+    if (token !== null && token !== windowFocusToken) return;
+    if (!Array.isArray(segments) || !segments.length || get(clickSession)?.sessionId !== sessionId) return;
+    windowFocus = { sessionId };
     const nextSelection = {
-      ...generateBarchartSelection(sessionData, "progress"),
-      ...generateBarchartSelection(sessionData, "time"),
-      segmentTimes: sessionData.segments.map((s) => [s.start_time, s.end_time]),
+      ...generateBarchartSelection({ segments }, "progress"),
+      ...generateBarchartSelection({ segments }, "time"),
+      segmentTimes: segments.map((s) => [s.start_time, s.end_time]),
       selectionSource: "searchResult",
     };
     lastSharedSelection = nextSelection;
     sharedSelection = nextSelection;
+    const marked = textSegments.filter((s) => Number.isFinite(s?.start_progress) && Number.isFinite(s?.end_progress));
+    const last = marked.at(-1);
+    if (!last || !Number.isFinite(last.end_time)) return;
+    handleBarSelected({
+      detail: {
+        end_time: last.end_time,
+        start_progress: Math.min(...marked.map((s) => s.start_progress)),
+        end_progress: Math.max(...marked.map((s) => s.end_progress)),
+      },
+    }, sessionId);
   }
 
   async function handleLoadMoreResults() {
@@ -5886,6 +6047,8 @@
     };
   }
 </script>
+
+<svelte:window on:click={clearWindowFocusOnOutsideClick} />
 
 <div class="App">
   <header class="App-header">
@@ -6889,7 +7052,7 @@
                   {#if isSearch == 2 && ($patternDataList.length > 0 ||
                     (isVariableSpecSearch(searchSpec) && loadedResultCount < allSearchResults.length))}
                     <div
-                      style="display: flex; justify-content: space-between; align-items: center;"
+                      style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;"
                     >
                       <span>Search Results</span>
                       <span style="font-size: 12px; color: #666;">
@@ -6913,7 +7076,15 @@
                           <div
                             style="font-size: 13px; margin-bottom: 4px; margin-left: 8px; position: relative; display: flex; align-items: center; justify-content: space-between; padding-right: 4px;"
                           >
-                            <strong>{sessionData.sessionId}</strong>
+                            <span>
+                              <strong>{sessionData.sessionId}</strong>
+                              {#if searchSpec?.mode === "spec"}
+                                {@const score = specRankState?.distances?.get(sessionData.segmentId) ?? getSpecResultDistance(sessionData)}
+                                {#if Number.isFinite(score)}
+                                  <span style="margin-left: 6px; font-size: 12px; color: #666;" title="Distance to your selection (lower is closer)">D = {formatDistance(score)}</span>
+                                {/if}
+                              {/if}
+                            </span>
                             <span style="display: inline-flex; align-items: center; gap: 4px;">
                               {#if searchSpec?.mode === "spec"}
                                 <button
@@ -7120,7 +7291,6 @@
         displayedCount={saveDefaultCount}
         maxCount={saveMaxCount}
         isSpecSearch={saveIsSpec}
-        defaultThreshold={saveDefaultThreshold}
         specCandidates={saveSpecCandidates}
         busy={isSaving || isLoadingMore || isRankingBusy}
         error={saveError}
@@ -8734,8 +8904,13 @@
     color: #999 !important;
   }
 
-  .keep-button {
-    font-size: 16px;
+  /* ✓ and × share one size, weight and hit area so they read as a pair. */
+  .search-result-container .close-button {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1;
+    width: 26px;
+    height: 26px;
   }
 
   .keep-button.kept {

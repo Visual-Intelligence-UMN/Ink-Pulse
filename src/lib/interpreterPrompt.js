@@ -631,8 +631,9 @@ async function withRepair(kind, response, catalog, send, evaluate, preserves) {
   if (!["parse", "envelope", "validate"].includes(first.stage)) {
     return { ...first.result, llmResponse: response, repaired: false };
   }
+  let fixed, reason = "Content changed", repairedErrors = null;
   try {
-    const fixed = await send(REPAIR_SYSTEM_PROMPT, buildRepairInput(kind, response, first.errors, catalog));
+    fixed = await send(REPAIR_SYSTEM_PROMPT, buildRepairInput(kind, response, first.errors, catalog));
     const next = evaluate(fixed);
     if (next.stage === "done") {
       const syntaxOnly = first.stage === "parse";
@@ -642,11 +643,23 @@ async function withRepair(kind, response, catalog, send, evaluate, preserves) {
         : ["envelope", "validate"].includes(prior.stage) && preserves(prior, next)) {
         return { ...next.result, llmResponse: fixed, repaired: true };
       }
+    } else {
+      repairedErrors = next.errors ?? next.result?.error ?? next.stage;
+      reason = `The repaired answer still failed at the "${next.stage}" step`;
     }
-    console.warn("Interpreter repair rejected", first.errors, next.errors ?? next.result?.error ?? "Content changed");
   } catch (error) {
-    console.warn("Interpreter repair rejected", first.errors, error);
+    reason = String(error?.message ?? error);
   }
+  // One block that can be copied from the console when an answer is rejected.
+  console.warn("Interpreter answer rejected (copy this):\n" + JSON.stringify({
+    kind,
+    firstStage: first.stage,
+    validatorErrorsOnFirstAnswer: first.errors,
+    rejectedBecause: reason,
+    validatorErrorsOnRepair: repairedErrors,
+    firstAnswer: response,
+    repairedAnswer: fixed,
+  }, null, 2));
   return { error: repairError, repaired: false };
 }
 
