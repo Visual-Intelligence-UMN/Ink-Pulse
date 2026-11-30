@@ -59,7 +59,10 @@
   $: patternData = !selected
     ? []
     : selected.id === "pattern_0"
-      ? selected.featuredata || []
+      ? // "Others" is the whole dataset minus this pattern's saved sessions, so the two groups do not overlap.
+        (selected.featuredata || []).filter(
+          (row) => selected.dataset !== pattern.dataset || !patternSessionIds.includes(row.session_id),
+        )
       : (selected.pattern || []).map((item) => item.sessionId);
   $: title = [pattern?.name, normalizeName(selected?.name)] as [string, string];
 
@@ -135,8 +138,11 @@
     return s?.startsWith("Others-") ? "Others" : s;
   }
 
-  // Patterns from every dataset can be compared; this pattern's own dataset comes first.
-  $: filteredPatterns = [...searchPatternSet].sort(
+  // Saved patterns from every dataset can be compared, this pattern's own dataset first. The "Others"
+  // baseline of a different dataset is hidden: only this dataset's own baseline makes sense here.
+  $: filteredPatterns = searchPatternSet
+    .filter((p) => p.id !== "pattern_0" || p.dataset === pattern.dataset)
+    .sort(
     (a, b) => Number(b.dataset === pattern.dataset) - Number(a.dataset === pattern.dataset),
   );
   const optionLabel = (p) =>

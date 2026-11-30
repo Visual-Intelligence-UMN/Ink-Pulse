@@ -1037,7 +1037,7 @@ export function mergeOverlappingWindows(rankedWindows, { removedIds, spec } = {}
       if (starts[lo] >= end || ends[node] <= start) return false;
       if (hi - lo === 1) {
         const otherStart = starts[lo], otherEnd = ends[node];
-        return Math.min(end, otherEnd) - Math.max(start, otherStart) > Math.min(len, otherEnd - otherStart) / 2;
+        return Math.min(end, otherEnd) - Math.max(start, otherStart) > Math.max(len, otherEnd - otherStart) / 2;
       }
       const mid = (lo + hi) / 2;
       return suppresses(node * 2, lo, mid) || suppresses(node * 2 + 1, mid, hi);

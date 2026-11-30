@@ -1121,7 +1121,6 @@
       isSaving = false;
       return;
     }
-    const datasetMeta = await loadDatasetMeta(selectedDataset);
 
     // Group rows by sessionId so we can accumulate counts per session
     const sessionsById = new Map();
@@ -1198,7 +1197,6 @@
       searchSpec,
       reproducibility: {
         ...buildReproducibility(
-          datasetMeta,
           [...removedResultIds],
           isSpec ? (specRankState?.weights ?? null) : get(weights),
           isSpec
@@ -3382,13 +3380,13 @@
     const highlightWindows = [];
     const highlightMode = resolveHighlightModeFromSource(selectionSrc);
 
-    if (highlightMode === "progress" || highlightMode === "both") {
+    if (highlightMode === "progress") {
       highlightWindows.push({
         progress: { ...range.progress },
       });
     }
 
-    if (highlightMode === "time" || highlightMode === "both") {
+    if (highlightMode === "time") {
       highlightWindows.push({
         time: { min: timeRange[0], max: timeRange[1] },
       });
@@ -5228,20 +5226,6 @@
     }
   }
 
-  // Optional static/dataset/<name>/meta.json declares segmentation and feature versions.
-  // Only requested for datasets that declare `meta: true`, so datasets without the file do
-  // not produce a 404 in the console.
-  async function loadDatasetMeta(name) {
-    try {
-      const info = datasets.find((d) => d.name === name);
-      if (info?.source !== "repo" || !info.meta) return null;
-      const res = await fetch(`${base}/dataset/${name}/meta.json`);
-      return res.ok ? await res.json() : null;
-    } catch {
-      return null;
-    }
-  }
-
   let pendingReuseSelection = null;
   let lastFetchError = "";
   function applyPendingReuseSelection() {
@@ -5269,7 +5253,6 @@
     }
     try {
       let sampleBlocks = null;
-      let targetMeta = null;
       // The selected region and the saved sessions can come from different datasets (a pattern saved
       // elsewhere, re-used here, then saved again). Older patterns have one dataset for both.
       const referenceDataset = referenceDatasetOf(saved);
@@ -5288,9 +5271,8 @@
           alert(`Cannot reuse "${saved.name}": no block data could be read from ${selectedDataset}.`);
           return;
         }
-        targetMeta = await loadDatasetMeta(selectedDataset);
       }
-      const check = checkSpecCompatibility(saved, { sampleBlocks, targetMeta, catalog: featureCatalog });
+      const check = checkSpecCompatibility(saved, { sampleBlocks, catalog: featureCatalog });
       if (!check.ok) {
         alert(`Pattern "${saved.name}" (from ${saved.dataset}) cannot be used on ${selectedDataset}:\n\n- ${check.errors.join("\n- ")}`);
         return;
@@ -7750,7 +7732,6 @@
                                 {height}
                                 xAxisField={barChartXAxis}
                                 yAxisField={barChartYAxis}
-                                attributeConfig={barChartAttributeConfig}
                                 bind:zoomTransform={
                                   zoomTransforms[$clickSession.sessionId]
                                 }
