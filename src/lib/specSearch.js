@@ -100,32 +100,14 @@ function collectFeatureIds(node, out = new Set()) {
   return out;
 }
 
-// Event-block scheme the bundled datasets use (README: a block ends when the writer requests
-// an AI suggestion or accepts an AI insertion). Segment files do not record it, so a dataset
-// may declare it in static/dataset/<name>/meta.json; otherwise DEFAULT_SEGMENTATION is assumed.
+// Every bundled dataset uses one event-block scheme (README: a block ends when the writer requests
+// an AI suggestion or accepts an AI insertion), which is DEFAULT_SEGMENTATION.
 export const NORMALIZATION_NOTE = "robust_iqr over the searched dataset (computed at search time)";
-
-// meta.json (all keys optional):
-// { "segmentation": "human-ai-interaction",
-//   "features": { "semantic_change": { "version": "model-name" } } }
-export function normalizeDatasetMeta(meta) {
-  const declared = typeof meta?.segmentation === "string" && meta.segmentation.trim();
-  const versions = {};
-  for (const [id, entry] of Object.entries(meta?.features ?? {})) {
-    if (entry?.version) versions[id] = String(entry.version);
-  }
-  return {
-    segmentation: declared || DEFAULT_SEGMENTATION,
-    segmentationAssumed: !declared,
-    featureVersions: versions,
-  };
-}
 
 // Recorded on every saved pattern (paper App. C.4); excluded ids make the saved result
 // set reproducible on the same dataset.
-/** @param {any} meta @param {Iterable<string>} [excludedSegmentIds] @param {any} [rankingWeights] @param {any} [extra] */
-export function buildReproducibility(meta, excludedSegmentIds = [], rankingWeights = null, extra = {}) {
-  const info = normalizeDatasetMeta(meta);
+/** @param {Iterable<string>} [excludedSegmentIds] @param {any} [rankingWeights] @param {any} [extra] */
+export function buildReproducibility(excludedSegmentIds = [], rankingWeights = null, extra = {}) {
   const {
     spec = null,
     catalog = null,
@@ -143,9 +125,7 @@ export function buildReproducibility(meta, excludedSegmentIds = [], rankingWeigh
       ? Object.fromEntries(["s", "p", "sem", "tr"].map((key) => [key, Number(rankingWeights[key]) || 0]))
       : null;
   const catalogVersions = Array.isArray(catalog) && catalog.length ? buildFeatureVersions(catalog) : null;
-  const featureVersions = catalogVersions
-    ? { ...info.featureVersions, catalog: catalogVersions }
-    : info.featureVersions;
+  const featureVersions = catalogVersions ? { catalog: catalogVersions } : {};
   const normalization = Array.isArray(catalog) && catalog.length
     ? { note: NORMALIZATION_NOTE, features: buildNormalizationConfig(catalog) }
     : NORMALIZATION_NOTE;
@@ -156,8 +136,7 @@ export function buildReproducibility(meta, excludedSegmentIds = [], rankingWeigh
   return {
     // Ranking weights after analyst feedback (App. C.3); re-used so the same order is reproduced.
     rankingWeights: normalizedWeights,
-    segmentation: info.segmentationAssumed && segmentation ? segmentation : info.segmentation,
-    segmentationAssumed: info.segmentationAssumed,
+    segmentation: segmentation ?? DEFAULT_SEGMENTATION,
     featureVersions,
     normalization,
     overlapPolicy,
@@ -175,10 +154,10 @@ const blockHas = (block, names) =>
   names.some((name) => (name === "source" ? block?.[name] != null : Number.isFinite(block?.[name])));
 
 // Decide whether a saved spec can run on another dataset (paper App. C.5). `sampleBlocks` are
-// blocks of the target dataset; `targetMeta` is its meta.json (or null). Nothing is dropped
-// silently: `errors` block reuse, `warnings` must be confirmed by the user.
+// blocks of the target dataset. Nothing is dropped silently: `errors` block reuse, `warnings`
+// must be confirmed by the user.
 // Omit `sampleBlocks` for same-dataset reuse (only the spec itself is validated).
-export function checkSpecCompatibility(saved, { sampleBlocks = null, targetMeta = null, catalog = null } = {}) {
+export function checkSpecCompatibility(saved, { sampleBlocks = null, catalog = null } = {}) {
   const errors = [];
   const warnings = [];
   const spec = saved?.searchSpec?.spec;
@@ -192,7 +171,7 @@ export function checkSpecCompatibility(saved, { sampleBlocks = null, targetMeta 
   const activeCatalog = Array.isArray(catalog) ? catalog : loadFeatureCatalog(undefined).catalog;
   const validation = validateSpec(spec, { catalog: activeCatalog, referenceLength: length });
   if (!validation.ok) errors.push(...validation.errors.map((e) => `Specification no longer valid: ${e}`));
-  const target = normalizeDatasetMeta(targetMeta);
+  const target = { segmentation: DEFAULT_SEGMENTATION };
   const record = saved.reproducibility ?? saved.artifact;
   const catalogCompat = specCompatibility(spec, activeCatalog, {
     segmentation: record?.segmentation,
@@ -223,18 +202,9 @@ export function checkSpecCompatibility(saved, { sampleBlocks = null, targetMeta 
     }
   }
 
-  // Segmentation scheme and derived-feature versions.
-  // Only explicit differences are reported; anything not recorded is not flagged.
-  if (record) {
-    if (record.segmentation && record.segmentation !== target.segmentation) {
-      errors.push(`Segmentation differs: the pattern uses "${record.segmentation}", this dataset uses "${target.segmentation}".`);
-    }
-    for (const id of features) {
-      if (id !== "semantic_change") continue; // only derived features have versions
-      const saves = record.featureVersions?.[id];
-      const here = target.featureVersions[id];
-      if (saves && here && saves !== here) errors.push(`Feature "${id}" was computed differently: pattern "${saves}" vs this dataset "${here}".`);
-    }
+  // Segmentation scheme. Only an explicit difference is reported; an unrecorded scheme is not flagged.
+  if (record?.segmentation && record.segmentation !== target.segmentation) {
+    errors.push(`Segmentation differs: the pattern uses "${record.segmentation}", this dataset uses "${target.segmentation}".`);
   }
   return { ok: errors.length === 0, errors, warnings };
 }
@@ -353,11 +323,11 @@ export function countResultsToLoadForThreshold(allResults = [], threshold, getDi
 export function buildOverlapPolicy(spec) {
   const isVariable = Boolean(spec?.span && spec.span.min_blocks !== spec.span.max_blocks);
   return {
-    rule: isVariable ? "same-session-half-min-length" : "none-fixed-length",
+    rule: isVariable ? "same-session-half-of-blocks" : "none-fixed-length",
     maxOverlapFraction: isVariable ? 0.5 : 1,
     keep: "lower-distance",
     description: isVariable
-      ? "Consolidate same-session windows overlapping by more than half of the shorter window, keeping the lower-distance candidate."
+      ? "Consolidate same-session windows overlapping by more than half of their blocks, keeping the lower-distance candidate."
       : "No overlap consolidation for fixed-length spans.",
   };
 }
