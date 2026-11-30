@@ -78,3 +78,48 @@ test("repeated deletions exclude old rejections and keep ties stable", () => {
   assert.deepEqual(rerankCandidates(["a", "b", "c", "d"], "a", vectors, { p: [0] },
     { p: 1 }), ["b", "c", "d"]);
 });
+
+test("a custom catalog feature is scaled with the dataset median and IQR", async () => {
+  const { loadFeatureCatalog, DEFAULT_FEATURE_CATALOG_CSV } = await import("./interpreterPrompt.js");
+  const { computeSpecStats, normalizeBlockValue } = await import("./ranking.js");
+  const { missingFeatureData } = await import("./specSearch.js");
+  const row = 'word_count,Words,block,number,count,robust_iqr,word_count column,descriptor,"Words in the block",,= < <= > >=,= < <= > >=,= < <= > >=,< >,= < <= > >=,= < <= > >=,= < <= > >=';
+  const loaded = loadFeatureCatalog(`${DEFAULT_FEATURE_CATALOG_CSV.trim()}\n${row}\n`);
+  assert.deepEqual(loaded.warnings, []);
+  assert.ok(loaded.catalog.some(({ id }) => id === "word_count"));
+  const sessions = [[1, 2, 3, 4, 5].map((word_count) => ({ word_count }))];
+  const stats = computeSpecStats(sessions, loaded.catalog);
+  assert.equal(normalizeBlockValue("word_count", { word_count: 3 }, { stats }), 0.5);
+  assert.ok(normalizeBlockValue("word_count", { word_count: 5 }, { stats }) > 0.5);
+
+  const bad = loadFeatureCatalog(`${DEFAULT_FEATURE_CATALOG_CSV.trim()}\n${row.replace("robust_iqr", "zscore")}\n`);
+  assert.equal(bad.catalog.some(({ id }) => id === "word_count"), false);
+  assert.match(bad.warnings[0], /word_count.*ignored/);
+
+  const spec = { attributes: [{ feature_id: "word_count" }], constraints: [], span: { anchors: [] } };
+  assert.equal(missingFeatureData(spec, loaded.catalog, sessions).length, 0);
+  assert.match(missingFeatureData(spec, loaded.catalog, [[{ source: "user" }]])[0], /no "word_count" values/);
+});
+
+test("declared model and preprocessing are saved and a change on reuse is a warning", async () => {
+  const { loadFeatureCatalog, DEFAULT_FEATURE_CATALOG_CSV } = await import("./interpreterPrompt.js");
+  const { buildFeatureVersions, checkSpecCompatibility } = await import("./specSearch.js");
+  const [header, ...rows] = DEFAULT_FEATURE_CATALOG_CSV.trim().split("\n");
+  const withModel = (model) => [`${header},model,preprocessing`, ...rows.map((line) =>
+    line.startsWith("semantic_change,") ? `${line},${model},clean text v1` : `${line},,`)].join("\n");
+  const saved = loadFeatureCatalog(withModel("embed-a")).catalog;
+  const versions = buildFeatureVersions(saved);
+  assert.deepEqual(versions.features, { semantic_change: { model: "embed-a", preprocessing: "clean text v1" } });
+  assert.deepEqual(buildFeatureVersions(loadFeatureCatalog(DEFAULT_FEATURE_CATALOG_CSV).catalog).features, {});
+
+  const spec = { schema_version: "1.0", span: { min_blocks: 1, max_blocks: 1, anchors: [], gaps: [] },
+    attributes: [], constraints: [{ id: "c1", type: "scalar", feature_id: "semantic_change",
+      left: { offset: 0 }, operator: ">", right: { value: 0.1 }, provenance: "user-description" }],
+    assumptions: [], unresolved: [], explanations: [{ target_id: "c1", text: "x" }] };
+  const record = { searchSpec: { mode: "spec", spec }, searchDetail: { data: [{}] },
+    reproducibility: { featureVersions: { catalog: versions } } };
+  const target = loadFeatureCatalog(withModel("embed-b")).catalog;
+  const result = checkSpecCompatibility(record, { catalog: target });
+  assert.match(result.warnings.join(" "), /semantic_change.*model differs.*embed-a.*embed-b/);
+  assert.equal(checkSpecCompatibility(record, { catalog: saved }).warnings.length, 0);
+});

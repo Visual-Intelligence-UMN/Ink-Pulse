@@ -103,15 +103,29 @@ export function rerankCandidates(orderedIds, rejectedId, vectors, reference, wei
   return [...prefix, ...scored.map(({ id }) => id)];
 }
 
-export function computeSpecStats(sessions) {
+const BUILT_IN_FEATURES = ["source", "progress", "semantic_change", "time"];
+const isCustomFeature = ({ id, value_type, normalization }) =>
+  !BUILT_IN_FEATURES.includes(id) && value_type === "number" && normalization === "robust_iqr";
+
+// A custom feature is read from the block column named by its id.
+const customValue = (block, id) => typeof block?.[id] === "number" ? block[id] : NaN;
+
+/** @param {any[][]} sessions @param {any[]} [catalog] */
+export function computeSpecStats(sessions, catalog = []) {
   const progress = [], semantic = [];
+  const custom = catalog.filter(isCustomFeature).map(({ id }) => ({ id, values: /** @type {number[]} */ ([]) }));
   for (const blocks of sessions) {
     for (const b of blocks) {
       progress.push(delta(b?.end_progress, b?.start_progress));
       semantic.push(b?.residual_vector_norm);
+      for (const { id, values } of custom) values.push(customValue(b, id));
     }
   }
-  return { progress: medianIqr(progress), semantic_change: medianIqr(semantic) };
+  return {
+    progress: medianIqr(progress),
+    semantic_change: medianIqr(semantic),
+    ...Object.fromEntries(custom.map(({ id, values }) => [id, medianIqr(values)])),
+  };
 }
 
 /** @param {string} featureId @param {any} block @param {any} [ctx] */
@@ -123,7 +137,7 @@ export function normalizeBlockValue(featureId, block, ctx = {}) {
     return Number.isFinite(span) && span > 0 ? clamp01(duration / span) : 0;
   }
   const raw = featureId === "progress" ? delta(block?.end_progress, block?.start_progress)
-    : featureId === "semantic_change" ? block?.residual_vector_norm : null;
+    : featureId === "semantic_change" ? block?.residual_vector_norm : customValue(block, featureId);
   const scaled = Number.isFinite(raw) ? robustScale(raw, ctx.stats?.[featureId]) : null;
   return Number.isFinite(scaled) ? scaled : null;
 }
