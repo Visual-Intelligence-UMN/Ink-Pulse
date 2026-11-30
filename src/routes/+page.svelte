@@ -85,6 +85,7 @@
     attributeIdsSignature,
     buildReproducibility,
     checkSpecCompatibility,
+    missingFeatureData,
     selectSearchMode,
     formatDistance,
     shouldRerankSpec,
@@ -2640,7 +2641,9 @@
           console.warn("Reference session not found in segment results; using whole-session chart blocks.");
           referenceSessionBlocks = convertChartBlocksToCatalogBlocks(sessionData.wholeData).blocks;
         }
-        const options = { catalog, stats: computeSpecStats(allSessionBlocks), referenceSessionBlocks, descriptorCache: {} };
+        const missingData = missingFeatureData(spec, catalog, allSessionBlocks);
+        if (missingData.length) throw new Error(missingData.join(" "));
+        const options = { catalog, stats: computeSpecStats(allSessionBlocks, catalog), referenceSessionBlocks, descriptorCache: {} };
         const { attributes: specAttrs, weights: defaultWeights } = specWeights(spec, catalog, reference.length);
         const attrSig = attributeIdsSignature(spec.attributes);
         const prioSig = prioritySignature(spec.attributes);
@@ -4869,6 +4872,18 @@
     if (isPlaying) schedulePlayback(sessionId, idx);
   }
 
+  // Double-clicking a bar removes the highlight; the text stays at the same moment.
+  function handleBarCleared(sessionId) {
+    if (get(clickSession)?.sessionId !== sessionId) return;
+    if (windowFocus) {
+      windowFocus = null;
+      windowFocusToken++;
+      sharedSelection = null;
+      lastSharedSelection = null;
+    }
+    applyPlaybackFrame(sessionId, playbackIndex);
+  }
+
   // Playback control functions
   function clearPlaybackTimer() {
     if (playbackTimer) {
@@ -5277,6 +5292,7 @@
         alert(`Pattern "${saved.name}" (from ${saved.dataset}) cannot be used on ${selectedDataset}:\n\n- ${check.errors.join("\n- ")}`);
         return;
       }
+      if (check.warnings.length && !confirm(`Pattern "${saved.name}" differs from this dataset:\n\n- ${check.warnings.join("\n- ")}\n\nUse it anyway?`)) return;
 
       const selection = structuredClone(saved.searchDetail);
       // Remember where the region comes from, so a pattern saved from this search records it too.
@@ -5780,6 +5796,8 @@
   async function handleSearchResultCardClick(sessionData, event) {
     if (event?.target?.closest?.("button")) return;
     if (!sessionData?.sessionId) return;
+    // The second click of a double click would reopen the session and wipe the highlight the first click is applying.
+    if (event?.detail > 1) return;
     const seq = ++resultCardClickSeq;
     await handleContainerClick({ detail: { sessionId: sessionData.sessionId } });
     if (seq !== resultCardClickSeq) return;
@@ -6877,6 +6895,9 @@
                           {#if specEnabled && catalogToken?.errors.length}
                             <div class="refine-notice" role="status">This dataset's feature list could not be read; the default list is used.</div>
                           {/if}
+                          {#if specEnabled && catalogToken?.warnings?.length}
+                            <div class="refine-notice" role="alert">{catalogToken.warnings.join(" ")}</div>
+                          {/if}
                           <ExplanationList
                             {featureCatalog}
                             exp_result={specEnabled ? null : exp_result}
@@ -7728,6 +7749,8 @@
                                   ($clickSession.segmentTimeOffset || 0)}
                                 on:barSelected={(e) =>
                                   handleBarSelected(e, $clickSession.sessionId)}
+                                on:barCleared={() =>
+                                  handleBarCleared($clickSession.sessionId)}
                                 {yScale}
                                 {height}
                                 xAxisField={barChartXAxis}

@@ -3,6 +3,8 @@
   import * as d3 from "d3";
   export let sessionId;
   export let similarityData;
+  let lastBarClick = { id: null, time: 0 };
+  const BUILT_IN_BLOCK_FIELDS = ["start_progress", "end_progress", "start_time", "end_time", "last_event_time", "residual_vector_norm"];
   export let width = 300;
   export let height;
   export let yScale;
@@ -301,7 +303,15 @@
 
     // process the data, calculate all the attribute values
     processedData = similarityData.map((item, i) => {
+      // Numeric block columns beyond the built-in ones (custom catalog features) travel with the
+      // selection so the interpreter can read their values.
+      const extras = Object.fromEntries(
+        Object.entries(item).filter(
+          ([key, value]) => typeof value === "number" && !BUILT_IN_BLOCK_FIELDS.includes(key),
+        ),
+      );
       const dataPoint = {
+        extras,
         id: i,
         startProgress: item.start_progress * 100,
         endProgress: item.end_progress * 100,
@@ -455,9 +465,18 @@
     if (currentTime !== null) {
       bars
         .style("cursor", "pointer")
-        .on("click", (event, d) =>
-          dispatch("barSelected", similarityData[d.id]),
-        );
+        .on("click", (event, d) => {
+          // Clicking selects the bar and redraws the chart, which replaces every bar element, so the
+          // browser's own dblclick event is unreliable. A second click on the same bar index within
+          // 500 ms removes the highlight that the first click left in the text.
+          if (lastBarClick.id === d.id && event.timeStamp - lastBarClick.time < 500) {
+            lastBarClick = { id: null, time: 0 };
+            dispatch("barCleared");
+            return;
+          }
+          lastBarClick = { id: d.id, time: event.timeStamp };
+          dispatch("barSelected", similarityData[d.id]);
+        });
     }
 
     brush = d3
@@ -518,6 +537,11 @@
     if (!selectionMode) {
       svg.select(".brush-instructions").remove();
     }
+
+    // Every redraw creates new bars with the default opacity. Opening a session from a saved pattern or a
+    // search result marks the matched bars first and then jumps the text, which redraws the chart, so put
+    // that marking back. A brush selection is left alone: re-applying it would send selectionChanged again.
+    if (sharedSelection?.selectionSource === "searchResult") sharedSelectionChanged();
   }
 
   export function clearSelection() {

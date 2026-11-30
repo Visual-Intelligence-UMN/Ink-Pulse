@@ -23,12 +23,32 @@ function catalogEntry(row) {
   const { id, label, level, value_type, unit, normalization, provenance, role, meaning } = row;
   const operations = Object.fromEntries(operationColumns.flatMap((key) =>
     row[key].trim() ? [[key, row[key].trim().split(/\s+/)]] : []));
-  return { id, label, level, value_type, unit, operations, normalization, provenance, role, meaning };
+  // Optional columns: the model and the preprocessing behind a derived feature, as declared by the
+  // dataset author. They are saved with a pattern and compared when it is reused (paper App. C.5).
+  const declared = Object.fromEntries(["model", "preprocessing"].flatMap((key) =>
+    row[key]?.trim() ? [[key, row[key].trim()]] : []));
+  return { id, label, level, value_type, unit, operations, normalization, provenance, role, meaning, ...declared };
 }
 const defaultCatalog = parseCatalog(DEFAULT_FEATURE_CATALOG_CSV).data.map(catalogEntry);
 
+// A dataset may add numeric block features of its own. The values come from the block column named
+// by the feature id, and they are scaled with the dataset median and IQR like progress and semantic change.
+const CUSTOM_ROLES = ["descriptor", "constraint-only", "outcome"];
+const NUMERIC_OPERATORS = ["=", "<", "<=", ">", ">="];
+function customFeatureProblem(entry) {
+  if (entry.level !== "block") return 'its level must be "block"';
+  if (entry.value_type !== "number") return 'its value_type must be "number"';
+  if (entry.normalization !== "robust_iqr") return 'its normalization must be "robust_iqr"';
+  if (!CUSTOM_ROLES.includes(entry.role)) return `its role must be one of ${CUSTOM_ROLES.join(", ")}`;
+  for (const [kind, ops] of Object.entries(entry.operations)) {
+    const allowed = kind === "trend" ? ["<", ">"] : NUMERIC_OPERATORS;
+    if (kind === "source" || ops.some((op) => !allowed.includes(op))) return `its "${kind}" operations are not supported for a numeric feature`;
+  }
+  return null;
+}
+
 export function loadFeatureCatalog(csvText, _opts = {}) {
-  const fallback = (...errors) => ({ catalog: defaultCatalog, errors });
+  const fallback = (...errors) => ({ catalog: defaultCatalog, errors, warnings: [] });
   try {
     if (typeof csvText !== "string" || !csvText.trim()) return fallback("Empty feature catalog CSV");
     const { data, errors, meta } = parseCatalog(csvText);
@@ -38,20 +58,26 @@ export function loadFeatureCatalog(csvText, _opts = {}) {
     if (Object.keys(meta.renamedHeaders ?? {}).length) return fallback("Duplicate catalog columns");
     const seen = new Set();
     const catalog = [];
+    const warnings = [];
     for (const row of data) {
       const { id } = row;
       if (!/^[a-z][a-z0-9_]*$/.test(id) || seen.has(id)) return fallback(`Invalid or duplicate feature id: ${id}`);
       seen.add(id);
       const builtIn = defaultCatalog.find((feature) => feature.id === id);
       const entry = catalogEntry(row);
-      if (!builtIn || ["level", "value_type", "unit", "normalization", "provenance"].some((key) => entry[key] !== builtIn[key]) ||
+      if (!builtIn) {
+        const problem = customFeatureProblem(entry);
+        if (problem) warnings.push(`Feature "${id}" was ignored: ${problem}.`);
+        else catalog.push(entry);
+      } else if (["level", "value_type", "unit", "normalization", "provenance"].some((key) => entry[key] !== builtIn[key]) ||
           (entry.role !== builtIn.role && entry.role !== "constraint-only") ||
           Object.entries(entry.operations).some(([key, ops]) => ops.some((op) => !builtIn.operations[key]?.includes(op)))) {
-        console.warn(builtIn ? `Unsupported catalog row for ${id}; using the built-in row` : `Unknown catalog feature: ${id}`);
-        if (builtIn) catalog.push(builtIn);
+        warnings.push(`Built-in feature "${id}" was changed in the catalog; its built-in definition is used.`);
+        catalog.push(builtIn);
       } else catalog.push(entry);
     }
-    return catalog.length ? { catalog, errors: [] } : fallback("No usable catalog rows");
+    if (warnings.length) console.warn("Feature catalog:", warnings);
+    return catalog.length ? { catalog, errors: [], warnings } : fallback("No usable catalog rows");
   } catch (error) {
     return fallback(String(error));
   }
@@ -300,6 +326,7 @@ export function convertChartBlocksToCatalogBlocks(blocks, wholeBlocks = null) {
   const toCatalogBlock = (block) => {
     const fields = readChartBlockFields(block);
     return {
+      ...block.extras,
       source: fields.source,
       start_progress: fields.startProgress / 100,
       end_progress: fields.endProgress / 100,
@@ -333,7 +360,7 @@ function normalizeSource(value) {
   return value;
 }
 
-function serializeReferenceBlock(block, index, sessionContext) {
+function serializeReferenceBlock(block, index, sessionContext, customIds = []) {
   const source = normalizeSource(block.source);
   const progress = Number.isFinite(block.progress)
     ? block.progress
@@ -352,6 +379,7 @@ function serializeReferenceBlock(block, index, sessionContext) {
         : undefined;
 
   const out = { index, source, progress, semantic_change, time };
+  for (const id of customIds) if (Number.isFinite(block[id])) out[id] = block[id];
 
   if (Number.isFinite(block.session_relative_position)) {
     out.session_relative_position = block.session_relative_position;
@@ -395,12 +423,13 @@ export function buildInterpreterInput(
   const n = blocks.length;
   const sessionContext = options?.sessionContext ?? {};
   const selectionView = normalizeSelectionView(options?.selectionView ?? options?.selection_view);
+  const customIds = catalog.map(({ id }) => id).filter((id) => !["source", "progress", "semantic_change", "time"].includes(id));
   return {
     description,
     ...(selectionView ? { selection_view: selectionView } : {}),
     reference_episode: {
       length: n,
-      blocks: blocks.map((block, index) => serializeReferenceBlock(block, index, sessionContext)),
+      blocks: blocks.map((block, index) => serializeReferenceBlock(block, index, sessionContext, customIds)),
     },
     feature_catalog: {
       block_definition: BLOCK_DEFINITION,

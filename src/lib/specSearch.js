@@ -150,6 +150,17 @@ export function buildReproducibility(excludedSegmentIds = [], rankingWeights = n
   };
 }
 
+// Custom catalog features whose block column holds no number anywhere in the searched dataset.
+// The search is refused with this message instead of silently matching nothing.
+/** @param {any} spec @param {any[]} catalog @param {any[][]} sessions */
+export function missingFeatureData(spec, catalog, sessions) {
+  const found = collectFeatureIds({ a: spec.attributes, c: spec.constraints, s: spec.span.anchors });
+  return [...found]
+    .filter((id) => !FEATURE_FIELDS[id] && catalog.some((feature) => feature.id === id))
+    .filter((id) => !sessions.some((blocks) => blocks.some((block) => Number.isFinite(block?.[id]))))
+    .map((id) => `This dataset has no "${id}" values, which the pattern needs.`);
+}
+
 const blockHas = (block, names) =>
   names.some((name) => (name === "source" ? block?.[name] != null : Number.isFinite(block?.[name])));
 
@@ -183,12 +194,25 @@ export function checkSpecCompatibility(saved, { sampleBlocks = null, catalog = n
       errors.push(`${feature_id}: ${reason}`);
     }
   }
+  // A derived feature computed with another model or preprocessing may not measure the same thing.
+  // The analyst decides, so this is a warning, not an error.
+  const savedFeatures = record?.featureVersions?.catalog?.features ?? {};
+  for (const id of collectFeatureIds({ a: spec.attributes, c: spec.constraints, s: spec.span.anchors })) {
+    const now = activeCatalog.find((feature) => feature.id === id);
+    for (const key of ["model", "preprocessing"]) {
+      const was = savedFeatures[id]?.[key] ?? "", current = now?.[key] ?? "";
+      if (was !== current && (was || current)) {
+        warnings.push(`Feature "${id}": ${key} differs (saved "${was || "none"}", this dataset "${current || "none"}").`);
+      }
+    }
+  }
   if (!sampleBlocks) return { ok: errors.length === 0, errors, warnings };
 
   const features = collectFeatureIds({ a: spec.attributes, c: spec.constraints, s: spec.span.anchors });
   if (!sampleBlocks.length) errors.push("The dataset has no blocks to search.");
   for (const id of features) {
-    const alternatives = FEATURE_FIELDS[id];
+    // A custom catalog feature is read from the block column named by its id.
+    const alternatives = FEATURE_FIELDS[id] ?? (activeCatalog.some((feature) => feature.id === id) ? [[id]] : undefined);
     if (!alternatives) { errors.push(`Feature "${id}" is not defined for this dataset.`); continue; }
     for (const names of alternatives) {
       const missing = sampleBlocks.filter((block) => !blockHas(block, names)).length;
@@ -336,6 +360,9 @@ export function buildFeatureVersions(catalog = []) {
   return {
     ids: catalog.map((feature) => feature.id),
     hash: hashPrompt(JSON.stringify(catalog)),
+    // Model and preprocessing declared for derived features; compared when the pattern is reused.
+    features: Object.fromEntries(catalog.filter((feature) => feature.model || feature.preprocessing)
+      .map(({ id, model = "", preprocessing = "" }) => [id, { model, preprocessing }])),
   };
 }
 
