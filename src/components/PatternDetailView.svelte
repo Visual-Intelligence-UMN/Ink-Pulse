@@ -87,6 +87,9 @@
     if (lastRowClick.id === sessionData?.sessionId && now - lastRowClick.at < 400) return;
     lastRowClick = { id: sessionData?.sessionId, at: now };
     dispatch("row-click", { sessionData });
+    // The handler may block (an alert), so stamp again once it returns; the second report of the same click
+    // arrives only after that.
+    lastRowClick = { id: sessionData?.sessionId, at: Date.now() };
   }
 
   function getPromptCode(sessionId) {

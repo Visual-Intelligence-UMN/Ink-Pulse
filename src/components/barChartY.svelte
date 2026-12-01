@@ -502,6 +502,9 @@
       }
 
       if (!event.selection) {
+        // With the selection mode off, the code above clears the brush programmatically. That also fires
+        // this handler, which must not wipe the bars a search result or saved pattern has just marked.
+        if (!event.sourceEvent && sharedSelection?.selectionSource === "searchResult") return;
         resetBars();
         sharedSelection = null;
         // currentSelection = null;
