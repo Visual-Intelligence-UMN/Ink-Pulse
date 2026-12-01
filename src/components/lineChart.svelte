@@ -458,6 +458,8 @@
   }
 
   function brushedY(event) {
+    // Closing the search panel clears the brush in code; that must not wipe a marked search result.
+    if (!event.selection && !event.sourceEvent && sharedSelection?.selectionSource === "searchResult") return;
     if (!event.selection) {
       sharedSelection = null;
       dispatch("selectionCleared", { sessionId: null });
@@ -566,6 +568,7 @@
   }
 
   function brushedX(event) {
+    if (!event.selection && !event.sourceEvent && sharedSelection?.selectionSource === "searchResult") return;
     if (!event.selection) {
       sharedSelection = null;
       dispatch("selectionCleared", { sessionId: null });
