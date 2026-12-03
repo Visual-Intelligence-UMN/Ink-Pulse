@@ -61,7 +61,9 @@ export async function exportDB() {
       } else {
         const searchPatternEntry = entries.find(entry => entry.key === CACHE_KEY);
         if (searchPatternEntry && Array.isArray(searchPatternEntry.value)) {
-          const patterns = searchPatternEntry.value;
+          // pattern_0 ("Others-xx") is the hidden per-dataset baseline; it is rebuilt every time a dataset
+          // loads, so it is not exported (otherwise one extra file per visited dataset)
+          const patterns = searchPatternEntry.value.filter((p) => p?.id !== 'pattern_0');
           
           if (patterns.length === 0) {
             alert('No patterns to export');
