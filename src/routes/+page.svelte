@@ -400,8 +400,8 @@
   export const displaySessions = writable([]);
   $: {
     let newDisplaySessions = [];
-    if (selectedCategoryFilter && filteredSessions.length >= 0) {
-      newDisplaySessions = filteredSessions;
+    if (selectedCategoryFilter) {
+      newDisplaySessions = sessionsOfTopic(selectedCategoryFilter);
     } else if (!groupingMode) {
       newDisplaySessions = $initData;
     } else if (Object.keys(groupedSessions).length > 0) {
@@ -1429,8 +1429,8 @@
     // Topic
     if (sortColumn === "topic" && sortDirection !== "none") {
       sessions = [...sessions].sort((a, b) => {
-        const aCode = getPromptCode(a.session_id);
-        const bCode = getPromptCode(b.session_id);
+        const aCode = getPromptCode(a.sessionId);
+        const bCode = getPromptCode(b.sessionId);
 
         if (sortDirection === "asc") {
           return aCode.localeCompare(bCode);
@@ -1548,6 +1548,7 @@
   let filteredSessions = [];
   let filteredByCategory = [];
   function handleCategoryIconClick(category) {
+    if (typeof window !== "undefined") window.scrollTo(0, 0); // the list changes length, start from the top
     if (selectedCategoryFilter === category) {
       selectedCategoryFilter = null;
       filteredByCategory = [];
@@ -1586,9 +1587,14 @@
     }
   }
 
+  // sessions of one topic, read live from initData (scores and similarity data arrive after the first render)
+  function sessionsOfTopic(category) {
+    return $initData.filter((sessionData) => getPromptCode(sessionData.sessionId) === category);
+  }
+
   function getDisplaySessions() {
-    if (selectedCategoryFilter && filteredSessions.length >= 0) {
-      return filteredSessions;
+    if (selectedCategoryFilter) {
+      return sessionsOfTopic(selectedCategoryFilter);
     }
 
     if (!groupingMode) {
@@ -3450,6 +3456,7 @@
   }
 
   function backToLanding() {
+    if (typeof window !== "undefined") window.scrollTo(0, 0);
     selectedCategoryFilter = null;
     filteredByCategory = [];
 
@@ -6225,6 +6232,19 @@
           class="humbleicons--arrow-go-back"
         ></a>
       {/if}
+      {#if selectedCategoryFilter && currentView !== "pattern-detail" && !showMulti}
+        <button
+          type="button"
+          class="topic-filter-title"
+          title="Show all topics"
+          on:click={backToLanding}
+        >
+          <span class="topic-filter-icon">
+            {@html getCategoryIconBase(selectedCategoryFilter, selectedDataset)}
+          </span>
+          {selectedCategoryFilter.toUpperCase()} Sessions
+        </button>
+      {/if}
       <div style="flex: 1;"></div>
       <div style="display: flex; gap: 0.5em; align-items: center;">
         <a id="uploadBtn">
@@ -7445,94 +7465,6 @@
       {:else}
         <div style="margin-top: 70px;" hidden={showMulti}>
           {#if $initData.length > 0}
-            {#if selectedCategoryFilter}
-              <div class="category-filter-section">
-                <div class="category-filter-header">
-                  <h2>
-                    <span class="category-icon-large">
-                      {@html getCategoryIconBase(
-                        selectedCategoryFilter,
-                        selectedDataset,
-                      )}
-                    </span>
-                    {selectedCategoryFilter.toUpperCase()} Sessions
-                  </h2>
-                </div>
-                <div class="table-container full-width">
-                  <table class="sessions-table">
-                    <thead>
-                      <tr>
-                        <th
-                          class="sortable-header"
-                          class:disabled={selectedCategoryFilter}
-                          on:click={() => handleSort("topic")}
-                          style="min-width: 70px;"
-                        >
-                          <span
-                            style="cursor: {selectedCategoryFilter
-                              ? 'default'
-                              : 'pointer'};">Topic</span
-                          >
-                          <span
-                            class="sort-icon"
-                            style="cursor: {selectedCategoryFilter
-                              ? 'default'
-                              : 'pointer'};"
-                            >{getSortIcon("topic")}
-                          </span>
-                        </th>
-                        <th
-                          class="sortable-header"
-                          on:click={() => handleSort("score")}
-                          style="min-width: 90px;"
-                        >
-                          <span style="cursor: pointer;">Score</span>
-                          <span class="sort-icon" style="cursor: pointer;"
-                            >{getSortIcon("score")}</span
-                          >
-                        </th>
-                        {#if showPatternColumn}
-                          <th
-                            class="sortable-header"
-                            on:click={() => handleSort("pattern")}
-                            style="min-width: 100px;"
-                          >
-                            <span style="cursor: pointer;">Pattern</span>
-                            <span class="sort-icon" style="cursor: pointer;"
-                              >{getSortIcon("pattern")}</span
-                            >
-                          </th>
-                        {/if}
-                        <th>Activity</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {#each selectedCategoryFilter ? sortedFilteredByCategory : filteredSessions as sessionData}
-                        <tr
-                          class="session-row"
-                          on:click={() => handleRowClick(sessionData)}
-                        >
-                          <SessionCell
-                            {sessionData}
-                            {chartRefs}
-                            onRowClick={handleRowClick}
-                            onCategoryIconClick={handleCategoryIconClick}
-                            {getPromptCode}
-                            {getCategoryIcon}
-                            scoreMax={scoreMaxOf(selectedDataset)}
-                            showPatterns={showPatternColumn}
-                            patterns={$searchPatternSet}
-                            {activePatternId}
-                            on:pattern-click={handlePatternClick}
-                            on:pattern-contextmenu={handlePatternContextMenu}
-                          />
-                        </tr>
-                      {/each}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            {:else}
               <div class="unified-table-container">
                 <div class="unified-table-wrapper">
                   <table class="unified-sessions-table">
@@ -7541,6 +7473,7 @@
                         {#each Array(3) as _, colIndex}
                           <th
                             class="sortable-header"
+                            class:disabled={selectedCategoryFilter}
                             on:click={() => handleSort("topic")}
                             style="min-width: 70px;"
                           >
@@ -7692,7 +7625,6 @@
                   </div>
                 </div>
               </div>
-            {/if}
           {/if}
         </div>
 
@@ -8799,47 +8731,6 @@
     cursor: not-allowed;
   }
 
-  /* Large topic icon styling with dynamic colors */
-  .category-icon-large :global(.topic-letters) {
-    font-family:
-      "Inter",
-      "SF Pro Display",
-      "Segoe UI",
-      "Roboto",
-      -apple-system,
-      sans-serif;
-    font-weight: 800;
-    font-size: 24px;
-    letter-spacing: 1px;
-
-    /* Fallback color */
-    color: var(--topic-color-primary, #667eea);
-
-    /* Dynamic gradient text effect */
-    background: linear-gradient(
-      135deg,
-      var(--topic-color-primary, #667eea) 0%,
-      var(--topic-color-secondary, #764ba2) 100%
-    );
-    background-clip: text;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-
-    /* Enhanced typography */
-    text-rendering: optimizeLegibility;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-
-    /* Enhanced shadow for large size using dynamic color */
-    filter: drop-shadow(
-      0 2px 6px
-        color-mix(in srgb, var(--topic-color-primary, #667eea) 35%, transparent)
-    );
-
-    display: inline-block;
-    transform: translateZ(0);
-  }
-
   /* Export dropdown styles */
   .export-dropdown {
     position: relative;
@@ -8940,6 +8831,25 @@
     margin-left: 8px;
     margin-top: 2px;
     color: #777;
+  }
+
+  .topic-filter-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 10px;
+    padding: 2px 8px;
+    border: none;
+    background: none;
+    font-size: 15px;
+    font-weight: 600;
+    color: #555;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+
+  .topic-filter-title:hover {
+    background-color: rgba(0, 0, 0, 0.05);
   }
 
   .sortable-header.disabled {
