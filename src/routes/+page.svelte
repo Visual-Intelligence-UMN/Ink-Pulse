@@ -2411,7 +2411,11 @@
 
     // Get chartData from clickSession or sessionData
     const currentSession = get(clickSession);
-    const chartData = currentSession?.chartData || sessionData.wholeData || [];
+    // Per-frame replay text/colours are by far the largest part (each frame repeats the whole document, ~99% of a
+    // saved pattern) and the preview chart never reads them, so they are not saved.
+    const chartData = (currentSession?.chartData || sessionData.wholeData || []).map(
+      ({ currentText, currentColor, ...frame }) => frame,
+    );
 
     searchDetail = {
       sessionId,
