@@ -144,6 +144,7 @@
   }
 
   $: if (sharedSelection) {
+    currentTime; // the faded blocks after the replay point follow it
     sharedSelectionChanged();
   } else {
     // Only run if svg, brushGroup, brush exist
@@ -169,9 +170,17 @@
 
     const xConfig = attributeConfig[xAxisField];
 
+    // matched blocks stand out, other blocks are faint, and blocks after the replay point are the faintest
+    // (still visible, so they differ from both and the bars never disappear)
     function highlightBars(filteredData) {
       const selectedIds = new Set(filteredData.map((d) => d.id));
-      bars.attr("opacity", (d) => (selectedIds.has(d.id) ? 0.9 : 0.1));
+      bars.attr("opacity", (d) =>
+        selectedIds.has(d.id)
+          ? 0.9
+          : currentTime !== null && d.endTime > currentTime + BAR_TIME_TOLERANCE
+            ? 0.1
+            : 0.25,
+      );
     }
 
     // A search result names its blocks exactly, so highlight those blocks. A range test on the x-axis
