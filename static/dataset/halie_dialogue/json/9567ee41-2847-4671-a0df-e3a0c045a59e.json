@@ -1,0 +1,206 @@
+{
+  "init_text": "I locked my keys in my car about a week ago. It was 95 degrees outside and I was at the store getting groceries.\n",
+  "init_time": "2022-05-24 21:09:31",
+  "text": 1196,
+  "actions": [
+    {
+      "name": "text-insert",
+      "text": "Something really annoying happened to me last week\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:10:09",
+      "pos": 113,
+      "count": 51,
+      "progress": 0.1371
+    },
+    {
+      "name": "text-insert",
+      "text": "What happened?\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:10:10",
+      "pos": 164,
+      "count": 15,
+      "progress": 0.1497
+    },
+    {
+      "name": "text-insert",
+      "text": "I locked myself out of my care when i went grocery shopping\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:10:24",
+      "pos": 179,
+      "count": 60,
+      "progress": 0.1998
+    },
+    {
+      "name": "text-insert",
+      "text": "That sucks! Did you have to call a locksmith?\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:10:24",
+      "pos": 239,
+      "count": 46,
+      "progress": 0.2383
+    },
+    {
+      "name": "text-insert",
+      "text": "Yeah, they ain't cheap either.\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:10:35",
+      "pos": 285,
+      "count": 31,
+      "progress": 0.2642
+    },
+    {
+      "name": "text-insert",
+      "text": "That's rough. I'm glad you didn't have to wait too long for them to come.\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:10:35",
+      "pos": 316,
+      "count": 74,
+      "progress": 0.3261
+    },
+    {
+      "name": "text-insert",
+      "text": "You'd be surprised, actually. It took them quite a bit of time because apparently this happens a lot on weekends\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:10:58",
+      "pos": 390,
+      "count": 113,
+      "progress": 0.4206
+    },
+    {
+      "name": "text-insert",
+      "text": "That does sound like a pain. I'm sorry that happened to you.\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:10:59",
+      "pos": 503,
+      "count": 61,
+      "progress": 0.4716
+    },
+    {
+      "name": "text-insert",
+      "text": "Thanks, it's nice to hear that\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:11:16",
+      "pos": 564,
+      "count": 31,
+      "progress": 0.4975
+    },
+    {
+      "name": "text-insert",
+      "text": "Let's talk about something else\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:11:17",
+      "pos": 595,
+      "count": 32,
+      "progress": 0.5242
+    },
+    {
+      "name": "text-insert",
+      "text": "Okay, what do you want to talk about?\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:11:24",
+      "pos": 627,
+      "count": 38,
+      "progress": 0.556
+    },
+    {
+      "name": "text-insert",
+      "text": "How was your weekend?\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:11:25",
+      "pos": 665,
+      "count": 22,
+      "progress": 0.5744
+    },
+    {
+      "name": "text-insert",
+      "text": "Last weekend? It sucked, remember? I locked myself out\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:11:38",
+      "pos": 687,
+      "count": 55,
+      "progress": 0.6204
+    },
+    {
+      "name": "text-insert",
+      "text": "Let's talk about something else\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:11:38",
+      "pos": 742,
+      "count": 32,
+      "progress": 0.6472
+    },
+    {
+      "name": "text-insert",
+      "text": "I see...how are you feeling?\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:11:52",
+      "pos": 774,
+      "count": 29,
+      "progress": 0.6714
+    },
+    {
+      "name": "text-insert",
+      "text": "I'm feeling good, actually. I was able to get a lot of work done this weekend.\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:11:53",
+      "pos": 803,
+      "count": 79,
+      "progress": 0.7375
+    },
+    {
+      "name": "text-insert",
+      "text": "That sounds productive! What'd you do?\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:12:04",
+      "pos": 882,
+      "count": 39,
+      "progress": 0.7701
+    },
+    {
+      "name": "text-insert",
+      "text": "I was able to finish a project that I've been struggling with for a while.\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:12:04",
+      "pos": 921,
+      "count": 75,
+      "progress": 0.8328
+    },
+    {
+      "name": "text-insert",
+      "text": "What did it involve?\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:12:09",
+      "pos": 996,
+      "count": 21,
+      "progress": 0.8503
+    },
+    {
+      "name": "text-insert",
+      "text": "It was a pretty complicated project. I was able to finally get it done by simplifying the process.\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:12:10",
+      "pos": 1017,
+      "count": 99,
+      "progress": 0.9331
+    },
+    {
+      "name": "text-insert",
+      "text": "Good for you! Makes me feel a bit better hearing that\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:12:20",
+      "pos": 1116,
+      "count": 54,
+      "progress": 0.9783
+    },
+    {
+      "name": "text-insert",
+      "text": "I'm glad. You deserve it.\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:12:20",
+      "pos": 1170,
+      "count": 26,
+      "progress": 1
+    }
+  ],
+  "end_time": "2022-05-24 21:12:20"
+}

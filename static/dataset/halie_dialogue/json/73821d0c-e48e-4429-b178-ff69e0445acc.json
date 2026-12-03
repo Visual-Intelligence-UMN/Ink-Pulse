@@ -1,0 +1,188 @@
+{
+  "init_text": "Robin and Tracy went to school together. Robin helped Tracy study.\n",
+  "init_time": "2022-06-04 02:09:11",
+  "text": 936,
+  "actions": [
+    {
+      "name": "text-insert",
+      "text": "Hi Robin\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 02:09:36",
+      "pos": 67,
+      "count": 9,
+      "progress": 0.0812
+    },
+    {
+      "name": "text-insert",
+      "text": "How are you?\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 02:09:37",
+      "pos": 76,
+      "count": 13,
+      "progress": 0.0951
+    },
+    {
+      "name": "text-insert",
+      "text": "Doing well how about you?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 02:10:04",
+      "pos": 89,
+      "count": 26,
+      "progress": 0.1229
+    },
+    {
+      "name": "text-insert",
+      "text": "I'm good. What have you been up to?\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 02:10:05",
+      "pos": 115,
+      "count": 36,
+      "progress": 0.1613
+    },
+    {
+      "name": "text-insert",
+      "text": "I am really struggling with my math class\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 02:10:22",
+      "pos": 151,
+      "count": 42,
+      "progress": 0.2062
+    },
+    {
+      "name": "text-insert",
+      "text": "Really? What are you doing to try to help yourself?\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 02:10:23",
+      "pos": 193,
+      "count": 52,
+      "progress": 0.2618
+    },
+    {
+      "name": "text-insert",
+      "text": "I have been practicing and practicing but I am not passing my quizes\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 02:10:55",
+      "pos": 245,
+      "count": 69,
+      "progress": 0.3355
+    },
+    {
+      "name": "text-insert",
+      "text": "Have you tried getting a tutor?\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 02:10:56",
+      "pos": 314,
+      "count": 32,
+      "progress": 0.3697
+    },
+    {
+      "name": "text-insert",
+      "text": "Yes. I just keep making dumb mistake\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 02:11:13",
+      "pos": 346,
+      "count": 37,
+      "progress": 0.4092
+    },
+    {
+      "name": "text-insert",
+      "text": "Well, you just need to keep practicing and you will get it. It's just a matter of time.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 02:11:14",
+      "pos": 383,
+      "count": 88,
+      "progress": 0.5032
+    },
+    {
+      "name": "text-insert",
+      "text": "Remember when you helped me study?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 02:11:25",
+      "pos": 471,
+      "count": 35,
+      "progress": 0.5406
+    },
+    {
+      "name": "text-insert",
+      "text": "Yes. I remember. You did really well on the test.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 02:11:26",
+      "pos": 506,
+      "count": 50,
+      "progress": 0.594
+    },
+    {
+      "name": "text-insert",
+      "text": "I did. I wish you lived closer and could help me again.\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 02:11:38",
+      "pos": 556,
+      "count": 56,
+      "progress": 0.6538
+    },
+    {
+      "name": "text-insert",
+      "text": "I do too, but I am sure you will do fine.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 02:11:39",
+      "pos": 612,
+      "count": 42,
+      "progress": 0.6987
+    },
+    {
+      "name": "text-insert",
+      "text": "Thanks for your encouragement!\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 02:11:58",
+      "pos": 654,
+      "count": 31,
+      "progress": 0.7318
+    },
+    {
+      "name": "text-insert",
+      "text": "No problem!\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 02:11:59",
+      "pos": 685,
+      "count": 12,
+      "progress": 0.7447
+    },
+    {
+      "name": "text-insert",
+      "text": "Do you have anything fun planned this weekend? I will be practicing math.\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 02:12:26",
+      "pos": 697,
+      "count": 74,
+      "progress": 0.8237
+    },
+    {
+      "name": "text-insert",
+      "text": "No, I don't have anything planned this weekend. I will be practicing math too.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 02:12:26",
+      "pos": 771,
+      "count": 79,
+      "progress": 0.9081
+    },
+    {
+      "name": "text-insert",
+      "text": "Are you in a math class over summer also?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 02:12:39",
+      "pos": 850,
+      "count": 42,
+      "progress": 0.953
+    },
+    {
+      "name": "text-insert",
+      "text": "Yes, I am. I am in a summer math class too.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 02:12:39",
+      "pos": 892,
+      "count": 44,
+      "progress": 1
+    }
+  ],
+  "end_time": "2022-06-04 02:12:39"
+}

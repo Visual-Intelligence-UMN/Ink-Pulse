@@ -1,0 +1,296 @@
+{
+  "init_text": "I locked my keys in my car about a week ago. It was 95 degrees outside and I was at the store getting groceries.\n",
+  "init_time": "2022-05-24 20:58:09",
+  "text": 955,
+  "actions": [
+    {
+      "name": "text-insert",
+      "text": "Hi\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 20:58:19",
+      "pos": 113,
+      "count": 3,
+      "progress": 0.1215
+    },
+    {
+      "name": "text-insert",
+      "text": "Hi Jen\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 20:58:19",
+      "pos": 116,
+      "count": 7,
+      "progress": 0.1288
+    },
+    {
+      "name": "text-insert",
+      "text": "Your are from?\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 20:58:36",
+      "pos": 123,
+      "count": 15,
+      "progress": 0.1445
+    },
+    {
+      "name": "text-insert",
+      "text": "</td>\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 20:58:38",
+      "pos": 138,
+      "count": 6,
+      "progress": 0.1508
+    },
+    {
+      "name": "text-insert",
+      "text": "I locked my keys in my car\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 20:59:18",
+      "pos": 144,
+      "count": 27,
+      "progress": 0.1791
+    },
+    {
+      "name": "text-insert",
+      "text": "Oh! I'm sorry to hear about that. Are you able to get into your car now?\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 20:59:21",
+      "pos": 171,
+      "count": 73,
+      "progress": 0.2555
+    },
+    {
+      "name": "text-insert",
+      "text": "Yes\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:00:09",
+      "pos": 244,
+      "count": 4,
+      "progress": 0.2597
+    },
+    {
+      "name": "text-insert",
+      "text": "That's good. Okay well I do have to go into work for a few. If you have no one to call you I would be glad to give you a ride home.\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:00:10",
+      "pos": 248,
+      "count": 132,
+      "progress": 0.3979
+    },
+    {
+      "name": "text-insert",
+      "text": "Ok\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:00:22",
+      "pos": 380,
+      "count": 3,
+      "progress": 0.401
+    },
+    {
+      "name": "text-insert",
+      "text": "Awesome see you tomorrow.\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:00:24",
+      "pos": 383,
+      "count": 26,
+      "progress": 0.4283
+    },
+    {
+      "name": "text-insert",
+      "text": "Bye\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:00:30",
+      "pos": 409,
+      "count": 4,
+      "progress": 0.4325
+    },
+    {
+      "name": "text-insert",
+      "text": "Bye\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:00:31",
+      "pos": 413,
+      "count": 4,
+      "progress": 0.4366
+    },
+    {
+      "name": "text-insert",
+      "text": "Hey\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:01:02",
+      "pos": 417,
+      "count": 4,
+      "progress": 0.4408
+    },
+    {
+      "name": "text-insert",
+      "text": "What are you doing?\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:01:03",
+      "pos": 421,
+      "count": 20,
+      "progress": 0.4618
+    },
+    {
+      "name": "text-insert",
+      "text": "I lost my keys this morning.\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:01:16",
+      "pos": 441,
+      "count": 29,
+      "progress": 0.4921
+    },
+    {
+      "name": "text-insert",
+      "text": "How many?\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:01:17",
+      "pos": 470,
+      "count": 10,
+      "progress": 0.5026
+    },
+    {
+      "name": "text-insert",
+      "text": "1\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:03:55",
+      "pos": 480,
+      "count": 2,
+      "progress": 0.5047
+    },
+    {
+      "name": "text-insert",
+      "text": "Haha. I know the feeling.\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:03:59",
+      "pos": 482,
+      "count": 26,
+      "progress": 0.5319
+    },
+    {
+      "name": "text-insert",
+      "text": "It was 95 degrees outside\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:04:45",
+      "pos": 508,
+      "count": 26,
+      "progress": 0.5592
+    },
+    {
+      "name": "text-insert",
+      "text": "That's not good.\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:04:46",
+      "pos": 534,
+      "count": 17,
+      "progress": 0.577
+    },
+    {
+      "name": "text-insert",
+      "text": "I need a car key\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:12:01",
+      "pos": 551,
+      "count": 17,
+      "progress": 0.5948
+    },
+    {
+      "name": "text-insert",
+      "text": "Oh yikes. That's not good!\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:12:03",
+      "pos": 568,
+      "count": 27,
+      "progress": 0.623
+    },
+    {
+      "name": "text-insert",
+      "text": "Help me\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:12:22",
+      "pos": 595,
+      "count": 8,
+      "progress": 0.6314
+    },
+    {
+      "name": "text-insert",
+      "text": "Absolutely! I usually do have at least one or two on me, let me check.\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:12:25",
+      "pos": 603,
+      "count": 71,
+      "progress": 0.7058
+    },
+    {
+      "name": "text-insert",
+      "text": "I had such a stressful morning! I couldn’t find my keys anywhere.\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:12:45",
+      "pos": 674,
+      "count": 66,
+      "progress": 0.7749
+    },
+    {
+      "name": "text-insert",
+      "text": "Oh don't worry, we will figure them out.\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:12:47",
+      "pos": 740,
+      "count": 41,
+      "progress": 0.8178
+    },
+    {
+      "name": "text-insert",
+      "text": "How I get my car key\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:13:03",
+      "pos": 781,
+      "count": 21,
+      "progress": 0.8398
+    },
+    {
+      "name": "text-insert",
+      "text": "Yes, I'm sure we will.\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:13:04",
+      "pos": 802,
+      "count": 23,
+      "progress": 0.8639
+    },
+    {
+      "name": "text-insert",
+      "text": "I was at the store getting groceries.\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:13:27",
+      "pos": 825,
+      "count": 38,
+      "progress": 0.9037
+    },
+    {
+      "name": "text-insert",
+      "text": "Oh that sounds like fun.\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:13:28",
+      "pos": 863,
+      "count": 25,
+      "progress": 0.9298
+    },
+    {
+      "name": "text-insert",
+      "text": "It was 95 degrees outside\n",
+      "eventSource": "user",
+      "event_time": "2022-05-24 21:15:25",
+      "pos": 888,
+      "count": 26,
+      "progress": 0.9571
+    },
+    {
+      "name": "text-insert",
+      "text": "Wow, that is brutal, even for this heat.\n",
+      "eventSource": "api",
+      "event_time": "2022-05-24 21:15:26",
+      "pos": 914,
+      "count": 41,
+      "progress": 1
+    }
+  ],
+  "end_time": "2022-05-24 21:15:26"
+}

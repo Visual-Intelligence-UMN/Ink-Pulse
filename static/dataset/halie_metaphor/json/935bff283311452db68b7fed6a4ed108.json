@@ -1,0 +1,6143 @@
+{
+  "init_text": "Theories are buildings.\n",
+  "init_time": "2022-12-12 01:00:04",
+  "text": 702,
+  "actions": [
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 24,
+      "event_time": "2022-12-12 01:00:27",
+      "progress": 0.0342
+    },
+    {
+      "name": "text-insert",
+      "text": " His theory lacks a solid foundation.",
+      "eventSource": "api",
+      "pos": 24,
+      "count": 37,
+      "event_time": "2022-12-12 01:00:48",
+      "progress": 0.0869
+    },
+    {
+      "name": "text-insert",
+      "text": "T",
+      "eventSource": "user",
+      "pos": 25,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:53",
+      "progress": 0.0883
+    },
+    {
+      "name": "text-delete",
+      "text": "His theory",
+      "eventSource": "user",
+      "pos": 26,
+      "count": 10,
+      "event_time": "2022-12-12 01:00:53",
+      "progress": 0.0741
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 26,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:53",
+      "progress": 0.0755
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 27,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:53",
+      "progress": 0.0769
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 28,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:54",
+      "progress": 0.0783
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 29,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:54",
+      "progress": 0.0798
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 30,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:54",
+      "progress": 0.0812
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 31,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:54",
+      "progress": 0.0826
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 32,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:54",
+      "progress": 0.084
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 33,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:55",
+      "progress": 0.0855
+    },
+    {
+      "name": "text-insert",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 34,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:56",
+      "progress": 0.0869
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 35,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:57",
+      "progress": 0.0883
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 36,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:57",
+      "progress": 0.0897
+    },
+    {
+      "name": "text-insert",
+      "text": "'",
+      "eventSource": "user",
+      "pos": 37,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:57",
+      "progress": 0.0912
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 38,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:57",
+      "progress": 0.0926
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 39,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:57",
+      "progress": 0.094
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 40,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:57",
+      "progress": 0.0954
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 41,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:58",
+      "progress": 0.0969
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 42,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:58",
+      "progress": 0.0983
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 43,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:58",
+      "progress": 0.0997
+    },
+    {
+      "name": "text-insert",
+      "text": "d",
+      "eventSource": "user",
+      "pos": 44,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:58",
+      "progress": 0.1011
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 45,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:58",
+      "progress": 0.1026
+    },
+    {
+      "name": "text-insert",
+      "text": "w",
+      "eventSource": "user",
+      "pos": 46,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:58",
+      "progress": 0.104
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 47,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:58",
+      "progress": 0.1054
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 48,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:59",
+      "progress": 0.1068
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 49,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:59",
+      "progress": 0.1083
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 50,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:59",
+      "progress": 0.1097
+    },
+    {
+      "name": "text-insert",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 51,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:59",
+      "progress": 0.1111
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 52,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:59",
+      "progress": 0.1125
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 53,
+      "count": 1,
+      "event_time": "2022-12-12 01:00:59",
+      "progress": 0.114
+    },
+    {
+      "name": "text-delete",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 54,
+      "count": 1,
+      "event_time": "2022-12-12 01:01:01",
+      "progress": 0.1125
+    },
+    {
+      "name": "text-delete",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 54,
+      "count": 1,
+      "event_time": "2022-12-12 01:01:01",
+      "progress": 0.1111
+    },
+    {
+      "name": "text-delete",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 54,
+      "count": 1,
+      "event_time": "2022-12-12 01:01:01",
+      "progress": 0.1097
+    },
+    {
+      "name": "text-delete",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 54,
+      "count": 1,
+      "event_time": "2022-12-12 01:01:02",
+      "progress": 0.1083
+    },
+    {
+      "name": "text-delete",
+      "text": "k",
+      "eventSource": "user",
+      "pos": 54,
+      "count": 1,
+      "event_time": "2022-12-12 01:01:02",
+      "progress": 0.1068
+    },
+    {
+      "name": "text-delete",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 54,
+      "count": 1,
+      "event_time": "2022-12-12 01:01:02",
+      "progress": 0.1054
+    },
+    {
+      "name": "text-delete",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 54,
+      "count": 1,
+      "event_time": "2022-12-12 01:01:05",
+      "progress": 0.104
+    },
+    {
+      "name": "text-insert",
+      "text": "\n",
+      "eventSource": "user",
+      "event_time": "2022-12-12 01:01:12",
+      "pos": 73,
+      "progress": 0.1054
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 74,
+      "event_time": "2022-12-12 01:01:16",
+      "progress": 0.1054
+    },
+    {
+      "name": "text-insert",
+      "text": " His theory is a pile of rubble.",
+      "eventSource": "api",
+      "pos": 74,
+      "count": 32,
+      "event_time": "2022-12-12 01:01:35",
+      "progress": 0.151
+    },
+    {
+      "name": "text-insert",
+      "text": "F",
+      "eventSource": "user",
+      "pos": 74,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:02",
+      "progress": 0.1524
+    },
+    {
+      "name": "text-delete",
+      "text": " His theory is a ",
+      "eventSource": "user",
+      "pos": 75,
+      "count": 17,
+      "event_time": "2022-12-12 01:02:02",
+      "progress": 0.1282
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 75,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:02",
+      "progress": 0.1296
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 76,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:02",
+      "progress": 0.1311
+    },
+    {
+      "name": "text-insert",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 77,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:03",
+      "progress": 0.1325
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 78,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:04",
+      "progress": 0.1339
+    },
+    {
+      "name": "text-insert",
+      "text": "d",
+      "eventSource": "user",
+      "pos": 79,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:04",
+      "progress": 0.1353
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 80,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:04",
+      "progress": 0.1368
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 81,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:04",
+      "progress": 0.1382
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 82,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:04",
+      "progress": 0.1396
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 83,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:04",
+      "progress": 0.141
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 84,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:04",
+      "progress": 0.1425
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 85,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:05",
+      "progress": 0.1439
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 86,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:05",
+      "progress": 0.1453
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 87,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:05",
+      "progress": 0.1467
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 88,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:05",
+      "progress": 0.1481
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 89,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:05",
+      "progress": 0.1496
+    },
+    {
+      "name": "text-insert",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 90,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:08",
+      "progress": 0.151
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 91,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:08",
+      "progress": 0.1524
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 92,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:08",
+      "progress": 0.1538
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 93,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:08",
+      "progress": 0.1553
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 94,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:09",
+      "progress": 0.1567
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 95,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:09",
+      "progress": 0.1581
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 96,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:09",
+      "progress": 0.1595
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 97,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:09",
+      "progress": 0.161
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 98,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:09",
+      "progress": 0.1624
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 99,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:09",
+      "progress": 0.1638
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 100,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:09",
+      "progress": 0.1652
+    },
+    {
+      "name": "text-insert",
+      "text": "p",
+      "eventSource": "user",
+      "pos": 101,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:10",
+      "progress": 0.1667
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 102,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:10",
+      "progress": 0.1681
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 103,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:10",
+      "progress": 0.1695
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 104,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:10",
+      "progress": 0.1709
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 105,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:10",
+      "progress": 0.1724
+    },
+    {
+      "name": "text-insert",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 106,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:10",
+      "progress": 0.1738
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 107,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:10",
+      "progress": 0.1752
+    },
+    {
+      "name": "text-insert",
+      "text": "k",
+      "eventSource": "user",
+      "pos": 108,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:11",
+      "progress": 0.1766
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 109,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:11",
+      "progress": 0.1781
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 110,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:11",
+      "progress": 0.1795
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 111,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:11",
+      "progress": 0.1809
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 112,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:11",
+      "progress": 0.1823
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 113,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:11",
+      "progress": 0.1838
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 114,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:11",
+      "progress": 0.1852
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 115,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:11",
+      "progress": 0.1866
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 116,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:12",
+      "progress": 0.188
+    },
+    {
+      "name": "text-insert",
+      "text": "y",
+      "eventSource": "user",
+      "pos": 117,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:12",
+      "progress": 0.1895
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 118,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:12",
+      "progress": 0.1909
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 123,
+      "count": 1,
+      "event_time": "2022-12-12 01:02:14",
+      "progress": 0.1923
+    },
+    {
+      "name": "text-insert",
+      "text": "\n",
+      "eventSource": "user",
+      "event_time": "2022-12-12 01:02:17",
+      "pos": 135,
+      "progress": 0.1937
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 136,
+      "event_time": "2022-12-12 01:02:24",
+      "progress": 0.1937
+    },
+    {
+      "name": "text-insert",
+      "text": " That's a completely impractical theory.",
+      "eventSource": "api",
+      "pos": 136,
+      "count": 40,
+      "event_time": "2022-12-12 01:02:26",
+      "progress": 0.2507
+    },
+    {
+      "name": "text-delete",
+      "text": " That's a completely impractical theory.",
+      "eventSource": "user",
+      "pos": 136,
+      "count": 40,
+      "event_time": "2022-12-12 01:02:38",
+      "progress": 0.1937
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 136,
+      "event_time": "2022-12-12 01:02:41",
+      "progress": 0.1937
+    },
+    {
+      "name": "text-insert",
+      "text": " His theory has become a fortress.",
+      "eventSource": "api",
+      "pos": 136,
+      "count": 34,
+      "event_time": "2022-12-12 01:02:47",
+      "progress": 0.2422
+    },
+    {
+      "name": "text-insert",
+      "text": "T",
+      "eventSource": "user",
+      "pos": 136,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:00",
+      "progress": 0.2436
+    },
+    {
+      "name": "text-delete",
+      "text": " His theory",
+      "eventSource": "user",
+      "pos": 137,
+      "count": 11,
+      "event_time": "2022-12-12 01:03:00",
+      "progress": 0.2279
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 137,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:00",
+      "progress": 0.2293
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 138,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:01",
+      "progress": 0.2308
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 139,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:01",
+      "progress": 0.2322
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 140,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:01",
+      "progress": 0.2336
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 141,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:03",
+      "progress": 0.235
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 142,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:03",
+      "progress": 0.2365
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 143,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:03",
+      "progress": 0.2379
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 144,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:03",
+      "progress": 0.2393
+    },
+    {
+      "name": "text-insert",
+      "text": "g",
+      "eventSource": "user",
+      "pos": 145,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:03",
+      "progress": 0.2407
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 146,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:03",
+      "progress": 0.2422
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 147,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:04",
+      "progress": 0.2436
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 148,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:04",
+      "progress": 0.245
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 149,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:04",
+      "progress": 0.2464
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 150,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:04",
+      "progress": 0.2479
+    },
+    {
+      "name": "text-insert",
+      "text": "f",
+      "eventSource": "user",
+      "pos": 151,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:04",
+      "progress": 0.2493
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 152,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:04",
+      "progress": 0.2507
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 153,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:04",
+      "progress": 0.2521
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 154,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:04",
+      "progress": 0.2536
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 155,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:05",
+      "progress": 0.255
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 156,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:05",
+      "progress": 0.2564
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 157,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:05",
+      "progress": 0.2578
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 158,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:05",
+      "progress": 0.2593
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 159,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:05",
+      "progress": 0.2607
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 160,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:05",
+      "progress": 0.2621
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 161,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:05",
+      "progress": 0.2635
+    },
+    {
+      "name": "text-insert",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 162,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:09",
+      "progress": 0.265
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 163,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:09",
+      "progress": 0.2664
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 164,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:09",
+      "progress": 0.2678
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 165,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:10",
+      "progress": 0.2692
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 166,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:10",
+      "progress": 0.2707
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 167,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:10",
+      "progress": 0.2721
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 168,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:10",
+      "progress": 0.2735
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 169,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:10",
+      "progress": 0.2749
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 170,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:10",
+      "progress": 0.2764
+    },
+    {
+      "name": "text-insert",
+      "text": "b",
+      "eventSource": "user",
+      "pos": 171,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:10",
+      "progress": 0.2778
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 172,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:11",
+      "progress": 0.2792
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 173,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:11",
+      "progress": 0.2806
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 174,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:11",
+      "progress": 0.2821
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 175,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:11",
+      "progress": 0.2835
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 176,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:11",
+      "progress": 0.2849
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 177,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:12",
+      "progress": 0.2863
+    },
+    {
+      "name": "text-insert",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 178,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:12",
+      "progress": 0.2877
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 179,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:12",
+      "progress": 0.2892
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 180,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:12",
+      "progress": 0.2906
+    },
+    {
+      "name": "text-insert",
+      "text": ",",
+      "eventSource": "user",
+      "pos": 181,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:12",
+      "progress": 0.292
+    },
+    {
+      "name": "text-delete",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 182,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:14",
+      "progress": 0.2906
+    },
+    {
+      "name": "text-delete",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 182,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:14",
+      "progress": 0.2892
+    },
+    {
+      "name": "text-delete",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 182,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:14",
+      "progress": 0.2877
+    },
+    {
+      "name": "text-delete",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 182,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:15",
+      "progress": 0.2863
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 182,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:16",
+      "progress": 0.2877
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 183,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:18",
+      "progress": 0.2892
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 184,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:18",
+      "progress": 0.2906
+    },
+    {
+      "name": "text-insert",
+      "text": "d",
+      "eventSource": "user",
+      "pos": 185,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:18",
+      "progress": 0.292
+    },
+    {
+      "name": "text-insert",
+      "text": "\n",
+      "eventSource": "user",
+      "event_time": "2022-12-12 01:03:25",
+      "pos": 205,
+      "progress": 0.2934
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 206,
+      "event_time": "2022-12-12 01:03:28",
+      "progress": 0.2934
+    },
+    {
+      "name": "text-insert",
+      "text": " We need to tear down the faulty scaffolding before we can continue construction.",
+      "eventSource": "api",
+      "pos": 206,
+      "count": 81,
+      "event_time": "2022-12-12 01:03:32",
+      "progress": 0.4088
+    },
+    {
+      "name": "text-insert",
+      "text": "A",
+      "eventSource": "user",
+      "pos": 206,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:46",
+      "progress": 0.4103
+    },
+    {
+      "name": "text-delete",
+      "text": " We need to tear down",
+      "eventSource": "user",
+      "pos": 207,
+      "count": 21,
+      "event_time": "2022-12-12 01:03:46",
+      "progress": 0.3803
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 207,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:46",
+      "progress": 0.3818
+    },
+    {
+      "name": "text-delete",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 208,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:51",
+      "progress": 0.3803
+    },
+    {
+      "name": "text-delete",
+      "text": "A",
+      "eventSource": "user",
+      "pos": 206,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:51",
+      "progress": 0.3789
+    },
+    {
+      "name": "text-insert",
+      "text": "T",
+      "eventSource": "user",
+      "pos": 206,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:53",
+      "progress": 0.3803
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 207,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:54",
+      "progress": 0.3818
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 208,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:54",
+      "progress": 0.3832
+    },
+    {
+      "name": "text-delete",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 209,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:57",
+      "progress": 0.3818
+    },
+    {
+      "name": "text-delete",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 207,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:57",
+      "progress": 0.3803
+    },
+    {
+      "name": "text-delete",
+      "text": "T",
+      "eventSource": "user",
+      "pos": 206,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:57",
+      "progress": 0.3789
+    },
+    {
+      "name": "text-insert",
+      "text": "F",
+      "eventSource": "user",
+      "pos": 206,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:58",
+      "progress": 0.3803
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 207,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:58",
+      "progress": 0.3818
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 208,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:58",
+      "progress": 0.3832
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 209,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:59",
+      "progress": 0.3846
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 210,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:59",
+      "progress": 0.386
+    },
+    {
+      "name": "text-insert",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 211,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:59",
+      "progress": 0.3875
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 212,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:59",
+      "progress": 0.3889
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 213,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:59",
+      "progress": 0.3903
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 214,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:59",
+      "progress": 0.3917
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 215,
+      "count": 1,
+      "event_time": "2022-12-12 01:03:59",
+      "progress": 0.3932
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 216,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:00",
+      "progress": 0.3946
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 217,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:00",
+      "progress": 0.396
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 218,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:00",
+      "progress": 0.3974
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 219,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:00",
+      "progress": 0.3989
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 220,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:00",
+      "progress": 0.4003
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 221,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:01",
+      "progress": 0.4017
+    },
+    {
+      "name": "text-delete",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 222,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:02",
+      "progress": 0.4003
+    },
+    {
+      "name": "text-delete",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 220,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:02",
+      "progress": 0.3989
+    },
+    {
+      "name": "text-delete",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 219,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:02",
+      "progress": 0.3974
+    },
+    {
+      "name": "text-insert",
+      "text": "y",
+      "eventSource": "user",
+      "pos": 219,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:02",
+      "progress": 0.3989
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 220,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:03",
+      "progress": 0.4003
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 221,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:03",
+      "progress": 0.4017
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 222,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:03",
+      "progress": 0.4031
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 223,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:03",
+      "progress": 0.4046
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 224,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:04",
+      "progress": 0.406
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 225,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:04",
+      "progress": 0.4074
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 226,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:04",
+      "progress": 0.4088
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 227,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:04",
+      "progress": 0.4103
+    },
+    {
+      "name": "text-delete",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 227,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:05",
+      "progress": 0.4088
+    },
+    {
+      "name": "text-delete",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 226,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:06",
+      "progress": 0.4074
+    },
+    {
+      "name": "text-delete",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 225,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:06",
+      "progress": 0.406
+    },
+    {
+      "name": "text-delete",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 224,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:06",
+      "progress": 0.4046
+    },
+    {
+      "name": "text-delete",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 224,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:06",
+      "progress": 0.4031
+    },
+    {
+      "name": "text-delete",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 222,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:06",
+      "progress": 0.4017
+    },
+    {
+      "name": "text-delete",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 221,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:06",
+      "progress": 0.4003
+    },
+    {
+      "name": "text-delete",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 221,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:06",
+      "progress": 0.3989
+    },
+    {
+      "name": "text-delete",
+      "text": "y",
+      "eventSource": "user",
+      "pos": 219,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:06",
+      "progress": 0.3974
+    },
+    {
+      "name": "text-delete",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 218,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:06",
+      "progress": 0.396
+    },
+    {
+      "name": "text-delete",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 217,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:06",
+      "progress": 0.3946
+    },
+    {
+      "name": "text-delete",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 216,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:06",
+      "progress": 0.3932
+    },
+    {
+      "name": "text-delete",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 215,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:06",
+      "progress": 0.3917
+    },
+    {
+      "name": "text-delete",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 214,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:06",
+      "progress": 0.3903
+    },
+    {
+      "name": "text-delete",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 214,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:06",
+      "progress": 0.3889
+    },
+    {
+      "name": "text-delete",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 212,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:06",
+      "progress": 0.3875
+    },
+    {
+      "name": "text-delete",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 211,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:07",
+      "progress": 0.386
+    },
+    {
+      "name": "text-delete",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 210,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:07",
+      "progress": 0.3846
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 210,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:07",
+      "progress": 0.386
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 211,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:07",
+      "progress": 0.3875
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 212,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:08",
+      "progress": 0.3889
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 213,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:08",
+      "progress": 0.3903
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 214,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:08",
+      "progress": 0.3917
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 215,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:08",
+      "progress": 0.3932
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 216,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:08",
+      "progress": 0.3946
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 217,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:08",
+      "progress": 0.396
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 218,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:09",
+      "progress": 0.3974
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 219,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:09",
+      "progress": 0.3989
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 220,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:09",
+      "progress": 0.4003
+    },
+    {
+      "name": "text-delete",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 220,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:09",
+      "progress": 0.3989
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 220,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:10",
+      "progress": 0.4003
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 221,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:10",
+      "progress": 0.4017
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 222,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:10",
+      "progress": 0.4031
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 223,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:10",
+      "progress": 0.4046
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 224,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:10",
+      "progress": 0.406
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 225,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:10",
+      "progress": 0.4074
+    },
+    {
+      "name": "text-insert",
+      "text": "v",
+      "eventSource": "user",
+      "pos": 226,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:11",
+      "progress": 0.4088
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 227,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:11",
+      "progress": 0.4103
+    },
+    {
+      "name": "text-insert",
+      "text": ",",
+      "eventSource": "user",
+      "pos": 228,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:11",
+      "progress": 0.4117
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 229,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:11",
+      "progress": 0.4131
+    },
+    {
+      "name": "text-insert",
+      "text": "w",
+      "eventSource": "user",
+      "pos": 230,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:12",
+      "progress": 0.4145
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 231,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:12",
+      "progress": 0.416
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 232,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:12",
+      "progress": 0.4174
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 233,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:12",
+      "progress": 0.4188
+    },
+    {
+      "name": "text-insert",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 234,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:12",
+      "progress": 0.4202
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 235,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:13",
+      "progress": 0.4217
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 236,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:13",
+      "progress": 0.4231
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 237,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:14",
+      "progress": 0.4245
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 238,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:14",
+      "progress": 0.4259
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 239,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:14",
+      "progress": 0.4274
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 240,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:14",
+      "progress": 0.4288
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 241,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:14",
+      "progress": 0.4302
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 242,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:16",
+      "progress": 0.4316
+    },
+    {
+      "name": "text-insert",
+      "text": "d",
+      "eventSource": "user",
+      "pos": 243,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:16",
+      "progress": 0.433
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 244,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:16",
+      "progress": 0.4345
+    },
+    {
+      "name": "text-insert",
+      "text": "w",
+      "eventSource": "user",
+      "pos": 245,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:16",
+      "progress": 0.4359
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 246,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:16",
+      "progress": 0.4373
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 222,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:22",
+      "progress": 0.4387
+    },
+    {
+      "name": "text-delete",
+      "text": "thrive",
+      "eventSource": "user",
+      "pos": 223,
+      "count": 6,
+      "event_time": "2022-12-12 01:04:22",
+      "progress": 0.4302
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 223,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:22",
+      "progress": 0.4316
+    },
+    {
+      "name": "text-insert",
+      "text": "v",
+      "eventSource": "user",
+      "pos": 224,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:22",
+      "progress": 0.433
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 225,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:22",
+      "progress": 0.4345
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 226,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:23",
+      "progress": 0.4359
+    },
+    {
+      "name": "text-insert",
+      "text": "f",
+      "eventSource": "user",
+      "pos": 227,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:23",
+      "progress": 0.4373
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 228,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:23",
+      "progress": 0.4387
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 229,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:23",
+      "progress": 0.4402
+    },
+    {
+      "name": "text-insert",
+      "text": "w",
+      "eventSource": "user",
+      "pos": 230,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:23",
+      "progress": 0.4416
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 231,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:24",
+      "progress": 0.443
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 232,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:24",
+      "progress": 0.4444
+    },
+    {
+      "name": "text-insert",
+      "text": "d",
+      "eventSource": "user",
+      "pos": 233,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:24",
+      "progress": 0.4459
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 254,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:30",
+      "progress": 0.4473
+    },
+    {
+      "name": "text-delete",
+      "text": "the ",
+      "eventSource": "user",
+      "pos": 255,
+      "count": 4,
+      "event_time": "2022-12-12 01:04:30",
+      "progress": 0.4416
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 255,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:30",
+      "progress": 0.443
+    },
+    {
+      "name": "text-insert",
+      "text": "y",
+      "eventSource": "user",
+      "pos": 256,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:30",
+      "progress": 0.4444
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 257,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:31",
+      "progress": 0.4459
+    },
+    {
+      "name": "text-delete",
+      "text": "we ",
+      "eventSource": "user",
+      "pos": 284,
+      "count": 3,
+      "event_time": "2022-12-12 01:04:37",
+      "progress": 0.4416
+    },
+    {
+      "name": "text-delete",
+      "text": "an continue ",
+      "eventSource": "user",
+      "pos": 285,
+      "count": 12,
+      "event_time": "2022-12-12 01:04:37",
+      "progress": 0.4245
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 285,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:37",
+      "progress": 0.4259
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 286,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:37",
+      "progress": 0.4274
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 287,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:38",
+      "progress": 0.4288
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 288,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:38",
+      "progress": 0.4302
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 289,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:38",
+      "progress": 0.4316
+    },
+    {
+      "name": "text-insert",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 290,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:38",
+      "progress": 0.433
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 291,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:38",
+      "progress": 0.4345
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 292,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:38",
+      "progress": 0.4359
+    },
+    {
+      "name": "text-delete",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 292,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:39",
+      "progress": 0.4345
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 292,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:39",
+      "progress": 0.4359
+    },
+    {
+      "name": "text-insert",
+      "text": "g",
+      "eventSource": "user",
+      "pos": 293,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:39",
+      "progress": 0.4373
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 294,
+      "count": 1,
+      "event_time": "2022-12-12 01:04:40",
+      "progress": 0.4387
+    },
+    {
+      "name": "text-insert",
+      "text": "\n",
+      "eventSource": "user",
+      "event_time": "2022-12-12 01:04:43",
+      "pos": 308,
+      "progress": 0.4402
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 309,
+      "event_time": "2022-12-12 01:04:48",
+      "progress": 0.4402
+    },
+    {
+      "name": "text-insert",
+      "text": " That theory of yours is no match for my edifice of facts.",
+      "eventSource": "api",
+      "pos": 309,
+      "count": 58,
+      "event_time": "2022-12-12 01:04:59",
+      "progress": 0.5228
+    },
+    {
+      "name": "text-insert",
+      "text": "E",
+      "eventSource": "user",
+      "pos": 309,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:10",
+      "progress": 0.5242
+    },
+    {
+      "name": "text-delete",
+      "text": " That ",
+      "eventSource": "user",
+      "pos": 310,
+      "count": 6,
+      "event_time": "2022-12-12 01:05:10",
+      "progress": 0.5157
+    },
+    {
+      "name": "text-insert",
+      "text": "v",
+      "eventSource": "user",
+      "pos": 310,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:10",
+      "progress": 0.5171
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 311,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:11",
+      "progress": 0.5185
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 312,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:11",
+      "progress": 0.5199
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 313,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:11",
+      "progress": 0.5214
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 314,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:11",
+      "progress": 0.5228
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 315,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:11",
+      "progress": 0.5242
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 316,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:11",
+      "progress": 0.5256
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 317,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:11",
+      "progress": 0.5271
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 318,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:12",
+      "progress": 0.5285
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 319,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:12",
+      "progress": 0.5299
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 320,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:12",
+      "progress": 0.5313
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 321,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:12",
+      "progress": 0.5328
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 322,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:12",
+      "progress": 0.5342
+    },
+    {
+      "name": "text-insert",
+      "text": "w",
+      "eventSource": "user",
+      "pos": 323,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:12",
+      "progress": 0.5356
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 324,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:12",
+      "progress": 0.537
+    },
+    {
+      "name": "text-insert",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 325,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:12",
+      "progress": 0.5385
+    },
+    {
+      "name": "text-insert",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 326,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:12",
+      "progress": 0.5399
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 327,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:13",
+      "progress": 0.5413
+    },
+    {
+      "name": "text-insert",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 328,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:13",
+      "progress": 0.5427
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 329,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:13",
+      "progress": 0.5442
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 330,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:13",
+      "progress": 0.5456
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 331,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:13",
+      "progress": 0.547
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 332,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:14",
+      "progress": 0.5484
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 333,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:14",
+      "progress": 0.5499
+    },
+    {
+      "name": "text-insert",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 334,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:14",
+      "progress": 0.5513
+    },
+    {
+      "name": "text-insert",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 335,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:14",
+      "progress": 0.5527
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 336,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:15",
+      "progress": 0.5541
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 337,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:15",
+      "progress": 0.5556
+    },
+    {
+      "name": "text-insert",
+      "text": "d",
+      "eventSource": "user",
+      "pos": 338,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:15",
+      "progress": 0.557
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 339,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:16",
+      "progress": 0.5584
+    },
+    {
+      "name": "text-delete",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 346,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:19",
+      "progress": 0.557
+    },
+    {
+      "name": "text-delete",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 346,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:20",
+      "progress": 0.5556
+    },
+    {
+      "name": "text-delete",
+      "text": "f",
+      "eventSource": "user",
+      "pos": 346,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:20",
+      "progress": 0.5541
+    },
+    {
+      "name": "text-delete",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 346,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:20",
+      "progress": 0.5527
+    },
+    {
+      "name": "text-delete",
+      "text": "y",
+      "eventSource": "user",
+      "pos": 346,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:20",
+      "progress": 0.5513
+    },
+    {
+      "name": "text-delete",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 346,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:20",
+      "progress": 0.5499
+    },
+    {
+      "name": "text-delete",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 346,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:20",
+      "progress": 0.5484
+    },
+    {
+      "name": "text-delete",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 346,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:20",
+      "progress": 0.547
+    },
+    {
+      "name": "text-delete",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 346,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:21",
+      "progress": 0.5456
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 363,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:24",
+      "progress": 0.547
+    },
+    {
+      "name": "text-delete",
+      "text": "my ",
+      "eventSource": "user",
+      "pos": 364,
+      "count": 3,
+      "event_time": "2022-12-12 01:05:24",
+      "progress": 0.5427
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 364,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:24",
+      "progress": 0.5442
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 365,
+      "count": 1,
+      "event_time": "2022-12-12 01:05:24",
+      "progress": 0.5456
+    },
+    {
+      "name": "text-insert",
+      "text": "\n",
+      "eventSource": "user",
+      "event_time": "2022-12-12 01:05:29",
+      "pos": 383,
+      "progress": 0.547
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 384,
+      "event_time": "2022-12-12 01:05:34",
+      "progress": 0.547
+    },
+    {
+      "name": "text-insert",
+      "text": " You have to start with the foundations before you build any further.",
+      "eventSource": "api",
+      "pos": 384,
+      "count": 69,
+      "event_time": "2022-12-12 01:05:38",
+      "progress": 0.6453
+    },
+    {
+      "name": "text-delete",
+      "text": " You have to start with the foundations before you build any further.",
+      "eventSource": "user",
+      "pos": 384,
+      "count": 69,
+      "event_time": "2022-12-12 01:05:42",
+      "progress": 0.547
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 384,
+      "event_time": "2022-12-12 01:05:45",
+      "progress": 0.547
+    },
+    {
+      "name": "text-insert",
+      "text": " Since it is no longer possible to dismantle the building, we may as well develop it.",
+      "eventSource": "api",
+      "pos": 384,
+      "count": 85,
+      "event_time": "2022-12-12 01:05:48",
+      "progress": 0.6681
+    },
+    {
+      "name": "text-delete",
+      "text": " Since it is no longer possible to dismantle the building, we may as well develop it.",
+      "eventSource": "user",
+      "pos": 384,
+      "count": 85,
+      "event_time": "2022-12-12 01:06:02",
+      "progress": 0.547
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 384,
+      "event_time": "2022-12-12 01:06:04",
+      "progress": 0.547
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 384,
+      "event_time": "2022-12-12 01:06:12",
+      "progress": 0.547
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 384,
+      "event_time": "2022-12-12 01:06:19",
+      "progress": 0.547
+    },
+    {
+      "name": "text-insert",
+      "text": " We will systematically tear your theories down.",
+      "eventSource": "api",
+      "pos": 384,
+      "count": 48,
+      "event_time": "2022-12-12 01:06:34",
+      "progress": 0.6154
+    },
+    {
+      "name": "text-insert",
+      "text": "S",
+      "eventSource": "user",
+      "pos": 384,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:42",
+      "progress": 0.6168
+    },
+    {
+      "name": "text-delete",
+      "text": " We will systematically tear your theories down.",
+      "eventSource": "user",
+      "pos": 385,
+      "count": 48,
+      "event_time": "2022-12-12 01:06:42",
+      "progress": 0.5484
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 385,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:42",
+      "progress": 0.5499
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 386,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:42",
+      "progress": 0.5513
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 387,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:42",
+      "progress": 0.5527
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 388,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:42",
+      "progress": 0.5541
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 389,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:42",
+      "progress": 0.5556
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 390,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:43",
+      "progress": 0.557
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 391,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:43",
+      "progress": 0.5584
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 392,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:43",
+      "progress": 0.5598
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 393,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:43",
+      "progress": 0.5613
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 394,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:43",
+      "progress": 0.5627
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 395,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:43",
+      "progress": 0.5641
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 396,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:43",
+      "progress": 0.5655
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 397,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:44",
+      "progress": 0.567
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 398,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:44",
+      "progress": 0.5684
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 399,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:44",
+      "progress": 0.5698
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 400,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:44",
+      "progress": 0.5712
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 401,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:45",
+      "progress": 0.5726
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 402,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:45",
+      "progress": 0.5741
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 403,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:45",
+      "progress": 0.5755
+    },
+    {
+      "name": "text-insert",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 404,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:45",
+      "progress": 0.5769
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 405,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:45",
+      "progress": 0.5783
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 406,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:45",
+      "progress": 0.5798
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 407,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:45",
+      "progress": 0.5812
+    },
+    {
+      "name": "text-insert",
+      "text": "b",
+      "eventSource": "user",
+      "pos": 408,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:45",
+      "progress": 0.5826
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 409,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:46",
+      "progress": 0.584
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 410,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:46",
+      "progress": 0.5855
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 411,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:46",
+      "progress": 0.5869
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 412,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:46",
+      "progress": 0.5883
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 413,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:46",
+      "progress": 0.5897
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 414,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:46",
+      "progress": 0.5912
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 415,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:46",
+      "progress": 0.5926
+    },
+    {
+      "name": "text-insert",
+      "text": "d",
+      "eventSource": "user",
+      "pos": 416,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:46",
+      "progress": 0.594
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 417,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:47",
+      "progress": 0.5954
+    },
+    {
+      "name": "text-insert",
+      "text": "w",
+      "eventSource": "user",
+      "pos": 418,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:47",
+      "progress": 0.5969
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 419,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:47",
+      "progress": 0.5983
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 420,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:47",
+      "progress": 0.5997
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 421,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:48",
+      "progress": 0.6011
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 422,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:48",
+      "progress": 0.6026
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 423,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:48",
+      "progress": 0.604
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 424,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:48",
+      "progress": 0.6054
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 425,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:48",
+      "progress": 0.6068
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 426,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:48",
+      "progress": 0.6083
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 427,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:48",
+      "progress": 0.6097
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 428,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:48",
+      "progress": 0.6111
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 429,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:48",
+      "progress": 0.6125
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 430,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:49",
+      "progress": 0.614
+    },
+    {
+      "name": "text-insert",
+      "text": "w",
+      "eventSource": "user",
+      "pos": 431,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:49",
+      "progress": 0.6154
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 432,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:49",
+      "progress": 0.6168
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 433,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:49",
+      "progress": 0.6182
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 434,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:49",
+      "progress": 0.6197
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 435,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:49",
+      "progress": 0.6211
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 436,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:49",
+      "progress": 0.6225
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 437,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:50",
+      "progress": 0.6239
+    },
+    {
+      "name": "text-insert",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 438,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:50",
+      "progress": 0.6254
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 439,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:50",
+      "progress": 0.6268
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 440,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:50",
+      "progress": 0.6282
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 441,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:50",
+      "progress": 0.6296
+    },
+    {
+      "name": "text-insert",
+      "text": "b",
+      "eventSource": "user",
+      "pos": 442,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:50",
+      "progress": 0.6311
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 443,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:50",
+      "progress": 0.6325
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 444,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:51",
+      "progress": 0.6339
+    },
+    {
+      "name": "text-insert",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 445,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:51",
+      "progress": 0.6353
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 446,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:51",
+      "progress": 0.6368
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 447,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:51",
+      "progress": 0.6382
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 448,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:51",
+      "progress": 0.6396
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 449,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:51",
+      "progress": 0.641
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 450,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:51",
+      "progress": 0.6425
+    },
+    {
+      "name": "text-insert",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 451,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:52",
+      "progress": 0.6439
+    },
+    {
+      "name": "text-insert",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 452,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:52",
+      "progress": 0.6453
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 453,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:52",
+      "progress": 0.6467
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 454,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:52",
+      "progress": 0.6481
+    },
+    {
+      "name": "text-insert",
+      "text": "d",
+      "eventSource": "user",
+      "pos": 455,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:52",
+      "progress": 0.6496
+    },
+    {
+      "name": "text-insert",
+      "text": ".",
+      "eventSource": "user",
+      "pos": 456,
+      "count": 1,
+      "event_time": "2022-12-12 01:06:52",
+      "progress": 0.651
+    },
+    {
+      "name": "text-insert",
+      "text": "\n",
+      "eventSource": "user",
+      "event_time": "2022-12-12 01:06:54",
+      "pos": 457,
+      "progress": 0.6524
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 458,
+      "event_time": "2022-12-12 01:06:57",
+      "progress": 0.6524
+    },
+    {
+      "name": "text-insert",
+      "text": " Construction of that theory will take years.",
+      "eventSource": "api",
+      "pos": 458,
+      "count": 45,
+      "event_time": "2022-12-12 01:07:08",
+      "progress": 0.7165
+    },
+    {
+      "name": "text-delete",
+      "text": "th",
+      "eventSource": "user",
+      "pos": 475,
+      "count": 2,
+      "event_time": "2022-12-12 01:07:11",
+      "progress": 0.7137
+    },
+    {
+      "name": "text-delete",
+      "text": "t ",
+      "eventSource": "user",
+      "pos": 476,
+      "count": 2,
+      "event_time": "2022-12-12 01:07:11",
+      "progress": 0.7108
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 476,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:11",
+      "progress": 0.7123
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 477,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:11",
+      "progress": 0.7137
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 478,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:12",
+      "progress": 0.7151
+    },
+    {
+      "name": "text-insert",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 479,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:12",
+      "progress": 0.7165
+    },
+    {
+      "name": "text-insert",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 480,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:12",
+      "progress": 0.7179
+    },
+    {
+      "name": "text-insert",
+      "text": "y",
+      "eventSource": "user",
+      "pos": 481,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:12",
+      "progress": 0.7194
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 482,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:12",
+      "progress": 0.7208
+    },
+    {
+      "name": "text-insert",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 483,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:16",
+      "progress": 0.7222
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 484,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:16",
+      "progress": 0.7236
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 485,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:16",
+      "progress": 0.7251
+    },
+    {
+      "name": "text-insert",
+      "text": "f",
+      "eventSource": "user",
+      "pos": 486,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:16",
+      "progress": 0.7265
+    },
+    {
+      "name": "text-insert",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 487,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:16",
+      "progress": 0.7279
+    },
+    {
+      "name": "text-insert",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 488,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:17",
+      "progress": 0.7293
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 489,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:17",
+      "progress": 0.7308
+    },
+    {
+      "name": "text-insert",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 497,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:24",
+      "progress": 0.7322
+    },
+    {
+      "name": "text-delete",
+      "text": "will take years.",
+      "eventSource": "user",
+      "pos": 498,
+      "count": 16,
+      "event_time": "2022-12-12 01:07:24",
+      "progress": 0.7094
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 498,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:24",
+      "progress": 0.7108
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 499,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:24",
+      "progress": 0.7123
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 500,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:24",
+      "progress": 0.7137
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 501,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:24",
+      "progress": 0.7151
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 502,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:24",
+      "progress": 0.7165
+    },
+    {
+      "name": "text-insert",
+      "text": "k",
+      "eventSource": "user",
+      "pos": 503,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:24",
+      "progress": 0.7179
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 504,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:25",
+      "progress": 0.7194
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 505,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:25",
+      "progress": 0.7208
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 506,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:25",
+      "progress": 0.7222
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 507,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:25",
+      "progress": 0.7236
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 508,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:25",
+      "progress": 0.7251
+    },
+    {
+      "name": "text-insert",
+      "text": "y",
+      "eventSource": "user",
+      "pos": 509,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:25",
+      "progress": 0.7265
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 510,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:25",
+      "progress": 0.7279
+    },
+    {
+      "name": "text-insert",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 511,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:25",
+      "progress": 0.7293
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 512,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:26",
+      "progress": 0.7308
+    },
+    {
+      "name": "text-insert",
+      "text": "f",
+      "eventSource": "user",
+      "pos": 513,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:26",
+      "progress": 0.7322
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 514,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:26",
+      "progress": 0.7336
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 515,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:26",
+      "progress": 0.735
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 516,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:26",
+      "progress": 0.7365
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 517,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:26",
+      "progress": 0.7379
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 518,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:26",
+      "progress": 0.7393
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 519,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:27",
+      "progress": 0.7407
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 520,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:27",
+      "progress": 0.7422
+    },
+    {
+      "name": "text-delete",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 520,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:28",
+      "progress": 0.7407
+    },
+    {
+      "name": "text-delete",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 519,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:29",
+      "progress": 0.7393
+    },
+    {
+      "name": "text-delete",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 518,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:29",
+      "progress": 0.7379
+    },
+    {
+      "name": "text-delete",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 517,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:29",
+      "progress": 0.7365
+    },
+    {
+      "name": "text-delete",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 516,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:29",
+      "progress": 0.735
+    },
+    {
+      "name": "text-delete",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 515,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:29",
+      "progress": 0.7336
+    },
+    {
+      "name": "text-delete",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 514,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:29",
+      "progress": 0.7322
+    },
+    {
+      "name": "text-delete",
+      "text": "f",
+      "eventSource": "user",
+      "pos": 513,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:29",
+      "progress": 0.7308
+    },
+    {
+      "name": "text-delete",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 512,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:29",
+      "progress": 0.7293
+    },
+    {
+      "name": "text-delete",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 511,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:29",
+      "progress": 0.7279
+    },
+    {
+      "name": "text-delete",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 510,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:29",
+      "progress": 0.7265
+    },
+    {
+      "name": "text-delete",
+      "text": "y",
+      "eventSource": "user",
+      "pos": 509,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:29",
+      "progress": 0.7251
+    },
+    {
+      "name": "text-delete",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 508,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:29",
+      "progress": 0.7236
+    },
+    {
+      "name": "text-delete",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 507,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:29",
+      "progress": 0.7222
+    },
+    {
+      "name": "text-delete",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 506,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:30",
+      "progress": 0.7208
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 506,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:32",
+      "progress": 0.7222
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 507,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:32",
+      "progress": 0.7236
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 508,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:32",
+      "progress": 0.7251
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 509,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:32",
+      "progress": 0.7265
+    },
+    {
+      "name": "text-insert",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 510,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:32",
+      "progress": 0.7279
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 511,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:32",
+      "progress": 0.7293
+    },
+    {
+      "name": "text-insert",
+      "text": "f",
+      "eventSource": "user",
+      "pos": 512,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:32",
+      "progress": 0.7308
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 513,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:33",
+      "progress": 0.7322
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 514,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:33",
+      "progress": 0.7336
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 515,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:33",
+      "progress": 0.735
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 516,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:33",
+      "progress": 0.7365
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 517,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:33",
+      "progress": 0.7379
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 518,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:34",
+      "progress": 0.7393
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 519,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:34",
+      "progress": 0.7407
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 520,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:34",
+      "progress": 0.7422
+    },
+    {
+      "name": "text-insert",
+      "text": "f",
+      "eventSource": "user",
+      "pos": 521,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:34",
+      "progress": 0.7436
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 522,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:34",
+      "progress": 0.745
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 523,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:34",
+      "progress": 0.7464
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 524,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:34",
+      "progress": 0.7479
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 525,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:34",
+      "progress": 0.7493
+    },
+    {
+      "name": "text-insert",
+      "text": "y",
+      "eventSource": "user",
+      "pos": 526,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:35",
+      "progress": 0.7507
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 527,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:35",
+      "progress": 0.7521
+    },
+    {
+      "name": "text-insert",
+      "text": "g",
+      "eventSource": "user",
+      "pos": 528,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:35",
+      "progress": 0.7536
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 529,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:35",
+      "progress": 0.755
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 530,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:35",
+      "progress": 0.7564
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 531,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:35",
+      "progress": 0.7578
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 532,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:35",
+      "progress": 0.7593
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 533,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:36",
+      "progress": 0.7607
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 534,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:36",
+      "progress": 0.7621
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 535,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:36",
+      "progress": 0.7635
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 536,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:36",
+      "progress": 0.765
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 537,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:36",
+      "progress": 0.7664
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 538,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:36",
+      "progress": 0.7678
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 539,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:36",
+      "progress": 0.7692
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 540,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:37",
+      "progress": 0.7707
+    },
+    {
+      "name": "text-insert",
+      "text": "f",
+      "eventSource": "user",
+      "pos": 541,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:37",
+      "progress": 0.7721
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 542,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:37",
+      "progress": 0.7735
+    },
+    {
+      "name": "text-insert",
+      "text": "b",
+      "eventSource": "user",
+      "pos": 543,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:37",
+      "progress": 0.7749
+    },
+    {
+      "name": "text-insert",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 544,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:37",
+      "progress": 0.7764
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 545,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:38",
+      "progress": 0.7778
+    },
+    {
+      "name": "text-insert",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 546,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:38",
+      "progress": 0.7792
+    },
+    {
+      "name": "text-insert",
+      "text": "d",
+      "eventSource": "user",
+      "pos": 547,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:38",
+      "progress": 0.7806
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 548,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:38",
+      "progress": 0.7821
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 549,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:38",
+      "progress": 0.7835
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 550,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:39",
+      "progress": 0.7849
+    },
+    {
+      "name": "text-insert",
+      "text": ".",
+      "eventSource": "user",
+      "pos": 551,
+      "count": 1,
+      "event_time": "2022-12-12 01:07:39",
+      "progress": 0.7863
+    },
+    {
+      "name": "text-insert",
+      "text": "\n",
+      "eventSource": "user",
+      "event_time": "2022-12-12 01:07:44",
+      "pos": 552,
+      "progress": 0.7877
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 553,
+      "event_time": "2022-12-12 01:07:46",
+      "progress": 0.7877
+    },
+    {
+      "name": "text-insert",
+      "text": " I need to build the new theory from the ground up.",
+      "eventSource": "api",
+      "pos": 553,
+      "count": 51,
+      "event_time": "2022-12-12 01:07:53",
+      "progress": 0.8604
+    },
+    {
+      "name": "text-delete",
+      "text": " I need to build the new theory from the ground up.",
+      "eventSource": "user",
+      "pos": 553,
+      "count": 51,
+      "event_time": "2022-12-12 01:08:02",
+      "progress": 0.7877
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 553,
+      "event_time": "2022-12-12 01:08:05",
+      "progress": 0.7877
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 553,
+      "event_time": "2022-12-12 01:08:17",
+      "progress": 0.7877
+    },
+    {
+      "name": "text-insert",
+      "text": " Her argument is a high-rise.",
+      "eventSource": "api",
+      "pos": 553,
+      "count": 29,
+      "event_time": "2022-12-12 01:08:27",
+      "progress": 0.8291
+    },
+    {
+      "name": "text-insert",
+      "text": "A",
+      "eventSource": "user",
+      "pos": 553,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:37",
+      "progress": 0.8305
+    },
+    {
+      "name": "text-delete",
+      "text": " Her argument",
+      "eventSource": "user",
+      "pos": 554,
+      "count": 13,
+      "event_time": "2022-12-12 01:08:37",
+      "progress": 0.812
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 554,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:38",
+      "progress": 0.8134
+    },
+    {
+      "name": "text-insert",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 555,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:38",
+      "progress": 0.8148
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 556,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:38",
+      "progress": 0.8162
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 557,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:38",
+      "progress": 0.8177
+    },
+    {
+      "name": "text-insert",
+      "text": "p",
+      "eventSource": "user",
+      "pos": 558,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:38",
+      "progress": 0.8191
+    },
+    {
+      "name": "text-insert",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 559,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:39",
+      "progress": 0.8205
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 560,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:39",
+      "progress": 0.8219
+    },
+    {
+      "name": "text-insert",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 561,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:39",
+      "progress": 0.8234
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 562,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:39",
+      "progress": 0.8248
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 563,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:39",
+      "progress": 0.8262
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 564,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:40",
+      "progress": 0.8276
+    },
+    {
+      "name": "text-insert",
+      "text": "d",
+      "eventSource": "user",
+      "pos": 565,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:40",
+      "progress": 0.8291
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 566,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:40",
+      "progress": 0.8305
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 567,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:40",
+      "progress": 0.8319
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 568,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:40",
+      "progress": 0.8333
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 569,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:40",
+      "progress": 0.8348
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 570,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:40",
+      "progress": 0.8362
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 571,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:41",
+      "progress": 0.8376
+    },
+    {
+      "name": "text-insert",
+      "text": "y",
+      "eventSource": "user",
+      "pos": 572,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:41",
+      "progress": 0.839
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 573,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:41",
+      "progress": 0.8405
+    },
+    {
+      "name": "text-delete",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 573,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:45",
+      "progress": 0.839
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 578,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:48",
+      "progress": 0.8405
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 579,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:49",
+      "progress": 0.8419
+    },
+    {
+      "name": "text-insert",
+      "text": "d",
+      "eventSource": "user",
+      "pos": 580,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:50",
+      "progress": 0.8433
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 581,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:50",
+      "progress": 0.8447
+    },
+    {
+      "name": "text-insert",
+      "text": "f",
+      "eventSource": "user",
+      "pos": 582,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:50",
+      "progress": 0.8462
+    },
+    {
+      "name": "text-insert",
+      "text": "f",
+      "eventSource": "user",
+      "pos": 583,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:51",
+      "progress": 0.8476
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 584,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:51",
+      "progress": 0.849
+    },
+    {
+      "name": "text-insert",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 585,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:51",
+      "progress": 0.8504
+    },
+    {
+      "name": "text-insert",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 586,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:51",
+      "progress": 0.8519
+    },
+    {
+      "name": "text-insert",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 587,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:51",
+      "progress": 0.8533
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 588,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:51",
+      "progress": 0.8547
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 589,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:51",
+      "progress": 0.8561
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 590,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:51",
+      "progress": 0.8575
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 591,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:52",
+      "progress": 0.859
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 592,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:52",
+      "progress": 0.8604
+    },
+    {
+      "name": "text-insert",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 593,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:52",
+      "progress": 0.8618
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 594,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:52",
+      "progress": 0.8632
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 595,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:52",
+      "progress": 0.8647
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 596,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:52",
+      "progress": 0.8661
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 597,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:53",
+      "progress": 0.8675
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 598,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:53",
+      "progress": 0.8689
+    },
+    {
+      "name": "text-insert",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 599,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:53",
+      "progress": 0.8704
+    },
+    {
+      "name": "text-insert",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 600,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:53",
+      "progress": 0.8718
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 601,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:53",
+      "progress": 0.8732
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 602,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:54",
+      "progress": 0.8746
+    },
+    {
+      "name": "text-delete",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 603,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:57",
+      "progress": 0.8732
+    },
+    {
+      "name": "text-insert",
+      "text": ",",
+      "eventSource": "user",
+      "pos": 602,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:57",
+      "progress": 0.8746
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 603,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:57",
+      "progress": 0.8761
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 604,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:57",
+      "progress": 0.8775
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 605,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:57",
+      "progress": 0.8789
+    },
+    {
+      "name": "text-insert",
+      "text": "d",
+      "eventSource": "user",
+      "pos": 606,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:57",
+      "progress": 0.8803
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 607,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:57",
+      "progress": 0.8818
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 608,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:58",
+      "progress": 0.8832
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 609,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:58",
+      "progress": 0.8846
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 610,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:58",
+      "progress": 0.886
+    },
+    {
+      "name": "text-insert",
+      "text": "y",
+      "eventSource": "user",
+      "pos": 611,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:58",
+      "progress": 0.8875
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 612,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:58",
+      "progress": 0.8889
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 613,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:58",
+      "progress": 0.8903
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 614,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:58",
+      "progress": 0.8917
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 615,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:59",
+      "progress": 0.8932
+    },
+    {
+      "name": "text-insert",
+      "text": "d",
+      "eventSource": "user",
+      "pos": 616,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:59",
+      "progress": 0.8946
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 617,
+      "count": 1,
+      "event_time": "2022-12-12 01:08:59",
+      "progress": 0.896
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 618,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:00",
+      "progress": 0.8974
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 619,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:00",
+      "progress": 0.8989
+    },
+    {
+      "name": "text-insert",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 620,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:00",
+      "progress": 0.9003
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 621,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:00",
+      "progress": 0.9017
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 622,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:00",
+      "progress": 0.9031
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 623,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:00",
+      "progress": 0.9046
+    },
+    {
+      "name": "text-insert",
+      "text": ",",
+      "eventSource": "user",
+      "pos": 624,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:01",
+      "progress": 0.906
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 625,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:02",
+      "progress": 0.9074
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 626,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:02",
+      "progress": 0.9088
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 627,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:02",
+      "progress": 0.9103
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 628,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:02",
+      "progress": 0.9117
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 629,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:02",
+      "progress": 0.9131
+    },
+    {
+      "name": "text-insert",
+      "text": "\n",
+      "eventSource": "user",
+      "event_time": "2022-12-12 01:09:11",
+      "pos": 641,
+      "progress": 0.9145
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 642,
+      "event_time": "2022-12-12 01:09:15",
+      "progress": 0.9145
+    },
+    {
+      "name": "text-insert",
+      "text": " We're going to need a bigger house.",
+      "eventSource": "api",
+      "pos": 642,
+      "count": 36,
+      "event_time": "2022-12-12 01:09:24",
+      "progress": 0.9658
+    },
+    {
+      "name": "text-insert",
+      "text": "S",
+      "eventSource": "user",
+      "pos": 642,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:37",
+      "progress": 0.9672
+    },
+    {
+      "name": "text-delete",
+      "text": " We're going",
+      "eventSource": "user",
+      "pos": 643,
+      "count": 12,
+      "event_time": "2022-12-12 01:09:37",
+      "progress": 0.9501
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 643,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:37",
+      "progress": 0.9516
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 644,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:37",
+      "progress": 0.953
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 645,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:37",
+      "progress": 0.9544
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 646,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:37",
+      "progress": 0.9558
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 647,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:38",
+      "progress": 0.9573
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 648,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:38",
+      "progress": 0.9587
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 649,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:38",
+      "progress": 0.9601
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 650,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:38",
+      "progress": 0.9615
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 651,
+      "count": 1,
+      "event_time": "2022-12-12 01:09:38",
+      "progress": 0.963
+    },
+    {
+      "name": "text-delete",
+      "text": "Sometimes  to need a bigger house.",
+      "eventSource": "user",
+      "pos": 642,
+      "count": 34,
+      "event_time": "2022-12-12 01:09:56",
+      "progress": 0.9145
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 642,
+      "event_time": "2022-12-12 01:09:59",
+      "progress": 0.9145
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 642,
+      "event_time": "2022-12-12 01:10:08",
+      "progress": 0.9145
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 642,
+      "event_time": "2022-12-12 01:10:24",
+      "progress": 0.9145
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 642,
+      "event_time": "2022-12-12 01:10:31",
+      "progress": 0.9145
+    },
+    {
+      "name": "suggestion-open",
+      "text": "",
+      "eventSource": "api",
+      "pos": 642,
+      "event_time": "2022-12-12 01:10:36",
+      "progress": 0.9145
+    },
+    {
+      "name": "text-insert",
+      "text": " The construction is subtle and sophisticated.",
+      "eventSource": "api",
+      "pos": 642,
+      "count": 46,
+      "event_time": "2022-12-12 01:10:47",
+      "progress": 0.9801
+    },
+    {
+      "name": "text-insert",
+      "text": "S",
+      "eventSource": "user",
+      "pos": 642,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:50",
+      "progress": 0.9815
+    },
+    {
+      "name": "text-delete",
+      "text": " The construction is subtle and sophisticated.",
+      "eventSource": "user",
+      "pos": 643,
+      "count": 46,
+      "event_time": "2022-12-12 01:10:50",
+      "progress": 0.916
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 643,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:51",
+      "progress": 0.9174
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 644,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:51",
+      "progress": 0.9188
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 645,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:51",
+      "progress": 0.9202
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 646,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:51",
+      "progress": 0.9217
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 647,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:51",
+      "progress": 0.9231
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 648,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:51",
+      "progress": 0.9245
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 649,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:51",
+      "progress": 0.9259
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 650,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:51",
+      "progress": 0.9274
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 651,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:52",
+      "progress": 0.9288
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 652,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:52",
+      "progress": 0.9302
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 653,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:52",
+      "progress": 0.9316
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 654,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:52",
+      "progress": 0.933
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 655,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:52",
+      "progress": 0.9345
+    },
+    {
+      "name": "text-insert",
+      "text": "b",
+      "eventSource": "user",
+      "pos": 656,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:52",
+      "progress": 0.9359
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 657,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:52",
+      "progress": 0.9373
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 658,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:52",
+      "progress": 0.9387
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 659,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:52",
+      "progress": 0.9402
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 660,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:53",
+      "progress": 0.9416
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 661,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:53",
+      "progress": 0.943
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 662,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:53",
+      "progress": 0.9444
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 663,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:53",
+      "progress": 0.9459
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 664,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:53",
+      "progress": 0.9473
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 665,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:57",
+      "progress": 0.9487
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 666,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:57",
+      "progress": 0.9501
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 667,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:57",
+      "progress": 0.9516
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 668,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:57",
+      "progress": 0.953
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 669,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:57",
+      "progress": 0.9544
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 670,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:58",
+      "progress": 0.9558
+    },
+    {
+      "name": "text-insert",
+      "text": "a",
+      "eventSource": "user",
+      "pos": 671,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:58",
+      "progress": 0.9573
+    },
+    {
+      "name": "text-insert",
+      "text": "v",
+      "eventSource": "user",
+      "pos": 672,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:58",
+      "progress": 0.9587
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 673,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:58",
+      "progress": 0.9601
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 674,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:58",
+      "progress": 0.9615
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 675,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:58",
+      "progress": 0.963
+    },
+    {
+      "name": "text-insert",
+      "text": "h",
+      "eventSource": "user",
+      "pos": 676,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:58",
+      "progress": 0.9644
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 677,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:58",
+      "progress": 0.9658
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 678,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:58",
+      "progress": 0.9672
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 679,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:59",
+      "progress": 0.9687
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 680,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:59",
+      "progress": 0.9701
+    },
+    {
+      "name": "text-insert",
+      "text": "m",
+      "eventSource": "user",
+      "pos": 681,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:59",
+      "progress": 0.9715
+    },
+    {
+      "name": "text-insert",
+      "text": "p",
+      "eventSource": "user",
+      "pos": 682,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:59",
+      "progress": 0.9729
+    },
+    {
+      "name": "text-insert",
+      "text": "l",
+      "eventSource": "user",
+      "pos": 683,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:59",
+      "progress": 0.9744
+    },
+    {
+      "name": "text-insert",
+      "text": "e",
+      "eventSource": "user",
+      "pos": 684,
+      "count": 1,
+      "event_time": "2022-12-12 01:10:59",
+      "progress": 0.9758
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 685,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:00",
+      "progress": 0.9772
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 686,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:00",
+      "progress": 0.9786
+    },
+    {
+      "name": "text-insert",
+      "text": " ",
+      "eventSource": "user",
+      "pos": 687,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:00",
+      "progress": 0.9801
+    },
+    {
+      "name": "text-insert",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 688,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:01",
+      "progress": 0.9815
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 689,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:01",
+      "progress": 0.9829
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 690,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:01",
+      "progress": 0.9843
+    },
+    {
+      "name": "text-insert",
+      "text": "s",
+      "eventSource": "user",
+      "pos": 691,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:01",
+      "progress": 0.9858
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 692,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:01",
+      "progress": 0.9872
+    },
+    {
+      "name": "text-insert",
+      "text": "r",
+      "eventSource": "user",
+      "pos": 693,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:02",
+      "progress": 0.9886
+    },
+    {
+      "name": "text-insert",
+      "text": "u",
+      "eventSource": "user",
+      "pos": 694,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:02",
+      "progress": 0.99
+    },
+    {
+      "name": "text-insert",
+      "text": "c",
+      "eventSource": "user",
+      "pos": 695,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:02",
+      "progress": 0.9915
+    },
+    {
+      "name": "text-insert",
+      "text": "t",
+      "eventSource": "user",
+      "pos": 696,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:02",
+      "progress": 0.9929
+    },
+    {
+      "name": "text-insert",
+      "text": "i",
+      "eventSource": "user",
+      "pos": 697,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:02",
+      "progress": 0.9943
+    },
+    {
+      "name": "text-insert",
+      "text": "o",
+      "eventSource": "user",
+      "pos": 698,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:02",
+      "progress": 0.9957
+    },
+    {
+      "name": "text-insert",
+      "text": "n",
+      "eventSource": "user",
+      "pos": 699,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:02",
+      "progress": 0.9972
+    },
+    {
+      "name": "text-insert",
+      "text": ".",
+      "eventSource": "user",
+      "pos": 700,
+      "count": 1,
+      "event_time": "2022-12-12 01:11:04",
+      "progress": 0.9986
+    },
+    {
+      "name": "text-insert",
+      "text": "\n",
+      "eventSource": "user",
+      "event_time": "2022-12-12 01:11:05",
+      "pos": 701,
+      "progress": 1
+    }
+  ],
+  "end_time": "2022-12-12 01:11:05"
+}

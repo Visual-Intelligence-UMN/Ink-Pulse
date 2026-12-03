@@ -10,6 +10,7 @@
   export let chartRefs;
   export let getPromptCode;
   export let getCategoryIcon;
+  export let scoreMax = 10;
   export let colIndex = Infinity;
   export let showPatterns = false;
   export let patterns = [];
@@ -59,6 +60,7 @@
       llmJudgeScore={sessionData.llmScore}
       size={30}
       sessionId={sessionData.sessionId}
+      scoreMax={sessionData.scoreMax ?? scoreMax}
     />
   </td>
 
@@ -204,6 +206,9 @@
     );
 
     display: inline-block;
+    /* same width for every code, so the score icon stays in one column (PR vs LI) */
+    min-width: 28px;
+    text-align: center;
     transform: translateZ(0);
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }

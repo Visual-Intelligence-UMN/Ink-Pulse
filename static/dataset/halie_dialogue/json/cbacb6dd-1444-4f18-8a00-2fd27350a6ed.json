@@ -1,0 +1,188 @@
+{
+  "init_text": "Riley is throwing a surprise party for their boss. Riley sends out an email to all the employees devising a plan and asking they keep the secret.\n",
+  "init_time": "2022-06-05 23:46:25",
+  "text": 800,
+  "actions": [
+    {
+      "name": "text-insert",
+      "text": "I am doing a surprise party\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 23:46:45",
+      "pos": 146,
+      "count": 28,
+      "progress": 0.2175
+    },
+    {
+      "name": "text-insert",
+      "text": "What for?\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 23:46:46",
+      "pos": 174,
+      "count": 10,
+      "progress": 0.23
+    },
+    {
+      "name": "text-insert",
+      "text": "For my boss.\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 23:46:55",
+      "pos": 184,
+      "count": 13,
+      "progress": 0.2463
+    },
+    {
+      "name": "text-insert",
+      "text": "Oh. Why aren't you inviting her to the party?\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 23:46:56",
+      "pos": 197,
+      "count": 46,
+      "progress": 0.3038
+    },
+    {
+      "name": "text-insert",
+      "text": "Because we like to keep bosses as friends too\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 23:47:15",
+      "pos": 243,
+      "count": 46,
+      "progress": 0.3613
+    },
+    {
+      "name": "text-insert",
+      "text": "Ohh.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 23:47:17",
+      "pos": 289,
+      "count": 5,
+      "progress": 0.3675
+    },
+    {
+      "name": "text-insert",
+      "text": "I sent out an email to all other employees about the party\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 23:47:49",
+      "pos": 294,
+      "count": 59,
+      "progress": 0.4413
+    },
+    {
+      "name": "text-insert",
+      "text": "That's an excellent idea.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 23:47:50",
+      "pos": 353,
+      "count": 26,
+      "progress": 0.4738
+    },
+    {
+      "name": "text-insert",
+      "text": "they need to keep it a secret too\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 23:47:58",
+      "pos": 379,
+      "count": 34,
+      "progress": 0.5163
+    },
+    {
+      "name": "text-insert",
+      "text": "That's what I would say to them\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 23:47:59",
+      "pos": 413,
+      "count": 32,
+      "progress": 0.5563
+    },
+    {
+      "name": "text-insert",
+      "text": "parties are best when they are surprises\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 23:48:09",
+      "pos": 445,
+      "count": 41,
+      "progress": 0.6075
+    },
+    {
+      "name": "text-insert",
+      "text": "That's true.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 23:48:09",
+      "pos": 486,
+      "count": 13,
+      "progress": 0.6238
+    },
+    {
+      "name": "text-insert",
+      "text": "I don't think I've done a surprise party before. Have you?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 23:48:37",
+      "pos": 499,
+      "count": 59,
+      "progress": 0.6975
+    },
+    {
+      "name": "text-insert",
+      "text": "Honestly, no. These kinds of occasions haven't really come up in the past.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 23:48:38",
+      "pos": 558,
+      "count": 75,
+      "progress": 0.7913
+    },
+    {
+      "name": "text-insert",
+      "text": "Do you want to be a part of the party\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 23:48:51",
+      "pos": 633,
+      "count": 38,
+      "progress": 0.8388
+    },
+    {
+      "name": "text-insert",
+      "text": "Um, sure.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 23:48:52",
+      "pos": 671,
+      "count": 10,
+      "progress": 0.8513
+    },
+    {
+      "name": "text-insert",
+      "text": "Do you like food, games and cake\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 23:49:01",
+      "pos": 681,
+      "count": 33,
+      "progress": 0.8925
+    },
+    {
+      "name": "text-insert",
+      "text": "I'd like to not fall behind on my work so I can come.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 23:49:01",
+      "pos": 714,
+      "count": 54,
+      "progress": 0.96
+    },
+    {
+      "name": "text-insert",
+      "text": "it won't take a long time\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 23:49:10",
+      "pos": 768,
+      "count": 26,
+      "progress": 0.9925
+    },
+    {
+      "name": "text-insert",
+      "text": "Okay.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 23:49:11",
+      "pos": 794,
+      "count": 6,
+      "progress": 1
+    }
+  ],
+  "end_time": "2022-06-05 23:49:11"
+}

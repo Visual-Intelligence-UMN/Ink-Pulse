@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
   import SessionCell from "./sessionCell.svelte";
+  import { scoreMaxOf } from "$lib/scoreScale.js";
   import { getCategoryIcon as getCategoryIconBase } from "./topicIcons.js";
   // import ScoreSummaryChart from './scoreSummaryChart.svelte';
   // import PercentageChart from './percentageChart.svelte'
@@ -93,12 +94,17 @@
   }
 
   function getPromptCode(sessionId) {
+    // prefer the topic saved with the pattern; the current dataset may be a different one
+    const saved = patternSessions.find((s) => s.sessionId === sessionId)?.promptCode;
+    if (saved) return saved;
     const found = sessions.find((s) => s.session_id === sessionId);
     return found?.prompt_code ?? "";
   }
 
   function getCategoryIcon(promptCode) {
-    return getCategoryIconBase(promptCode, selectedDataset);
+    // viewing a pattern from another dataset: two-letter badge; in its own dataset: that dataset's icons
+    const foreign = pattern?.dataset && pattern.dataset !== selectedDataset;
+    return getCategoryIconBase(promptCode, foreign ? "other" : selectedDataset);
   }
 
   function findPatternByKey(key) {
@@ -451,6 +457,7 @@
                 onCategoryIconClick={() => {}}
                 {getPromptCode}
                 {getCategoryIcon}
+                scoreMax={scoreMaxOf(pattern?.dataset ?? selectedDataset)}
                 highlightPatterns={sessionData.pattern_indices || null}
               />
             </td>

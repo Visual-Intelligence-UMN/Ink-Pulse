@@ -1,0 +1,314 @@
+{
+  "init_text": "Kendall couldn't afford a regular cable bill, so they often went to Sasha's house for TV. This month, Sasha wasn't able to pay their bill so Kendall covered it.\n",
+  "init_time": "2022-06-04 22:07:59",
+  "text": 1386,
+  "actions": [
+    {
+      "name": "text-insert",
+      "text": "Hello\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:09:15",
+      "pos": 161,
+      "count": 6,
+      "progress": 0.1205
+    },
+    {
+      "name": "text-insert",
+      "text": "Hey there\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:09:16",
+      "pos": 167,
+      "count": 10,
+      "progress": 0.1277
+    },
+    {
+      "name": "text-insert",
+      "text": "How are you?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:09:31",
+      "pos": 177,
+      "count": 13,
+      "progress": 0.1371
+    },
+    {
+      "name": "text-insert",
+      "text": "I'm good. How are you?\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:09:32",
+      "pos": 190,
+      "count": 23,
+      "progress": 0.1537
+    },
+    {
+      "name": "text-insert",
+      "text": "I'm good\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:09:36",
+      "pos": 213,
+      "count": 9,
+      "progress": 0.1602
+    },
+    {
+      "name": "text-insert",
+      "text": "I'm glad to hear that\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:09:36",
+      "pos": 222,
+      "count": 22,
+      "progress": 0.176
+    },
+    {
+      "name": "text-insert",
+      "text": "Do you have cable television?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:09:45",
+      "pos": 244,
+      "count": 30,
+      "progress": 0.1977
+    },
+    {
+      "name": "text-insert",
+      "text": "Yes, I do.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:09:45",
+      "pos": 274,
+      "count": 11,
+      "progress": 0.2056
+    },
+    {
+      "name": "text-insert",
+      "text": "Cool, how much do you pay?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:09:55",
+      "pos": 285,
+      "count": 27,
+      "progress": 0.2251
+    },
+    {
+      "name": "text-insert",
+      "text": "I pay $50 a month.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:09:55",
+      "pos": 312,
+      "count": 19,
+      "progress": 0.2388
+    },
+    {
+      "name": "text-insert",
+      "text": "Wow, that's a lot\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:09:59",
+      "pos": 331,
+      "count": 18,
+      "progress": 0.2518
+    },
+    {
+      "name": "text-insert",
+      "text": "It is, but I need it because I watch a lot of TV.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:09:59",
+      "pos": 349,
+      "count": 50,
+      "progress": 0.2879
+    },
+    {
+      "name": "text-insert",
+      "text": "I can not afford that\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:10:06",
+      "pos": 399,
+      "count": 22,
+      "progress": 0.3038
+    },
+    {
+      "name": "text-insert",
+      "text": "Maybe we can find a way to share the TV and you can watch it on my computer.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:10:06",
+      "pos": 421,
+      "count": 77,
+      "progress": 0.3593
+    },
+    {
+      "name": "text-insert",
+      "text": "Yes, what's your name?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:10:22",
+      "pos": 498,
+      "count": 23,
+      "progress": 0.3759
+    },
+    {
+      "name": "text-insert",
+      "text": "My name is Bob.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:10:22",
+      "pos": 521,
+      "count": 16,
+      "progress": 0.3874
+    },
+    {
+      "name": "text-insert",
+      "text": "I usually go to my friend Sasha's house to watch TV\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:10:43",
+      "pos": 537,
+      "count": 52,
+      "progress": 0.425
+    },
+    {
+      "name": "text-insert",
+      "text": "That would work perfect. I can keep an eye on your TV and you can talk on the phone.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:10:43",
+      "pos": 589,
+      "count": 85,
+      "progress": 0.4863
+    },
+    {
+      "name": "text-insert",
+      "text": "Thank you for the offer\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:10:58",
+      "pos": 674,
+      "count": 24,
+      "progress": 0.5036
+    },
+    {
+      "name": "text-insert",
+      "text": "No problem, I'm just happy to have a friend that I can talk to about anything.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:10:58",
+      "pos": 698,
+      "count": 79,
+      "progress": 0.5606
+    },
+    {
+      "name": "text-insert",
+      "text": "My friend Sasha shares her cable with me\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:11:17",
+      "pos": 777,
+      "count": 41,
+      "progress": 0.5902
+    },
+    {
+      "name": "text-insert",
+      "text": "That's great. I'm glad to have a friend like her.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:11:18",
+      "pos": 818,
+      "count": 50,
+      "progress": 0.6263
+    },
+    {
+      "name": "text-insert",
+      "text": "Yes, she's very kind\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:11:25",
+      "pos": 868,
+      "count": 21,
+      "progress": 0.6414
+    },
+    {
+      "name": "text-insert",
+      "text": "I am, too. I'm glad to be able to make friends.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:11:26",
+      "pos": 889,
+      "count": 48,
+      "progress": 0.676
+    },
+    {
+      "name": "text-insert",
+      "text": "Sasha had an unexpected expense this month though and couldn't afford her cable bill\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:11:47",
+      "pos": 937,
+      "count": 85,
+      "progress": 0.7374
+    },
+    {
+      "name": "text-insert",
+      "text": "I'm sorry to hear that. Do you want to talk about it?\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:11:47",
+      "pos": 1022,
+      "count": 54,
+      "progress": 0.7763
+    },
+    {
+      "name": "text-insert",
+      "text": "Yes\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:11:54",
+      "pos": 1076,
+      "count": 4,
+      "progress": 0.7792
+    },
+    {
+      "name": "text-insert",
+      "text": "I'm sorry to hear that. I hope you can get your bill taken care of.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:11:54",
+      "pos": 1080,
+      "count": 68,
+      "progress": 0.8283
+    },
+    {
+      "name": "text-insert",
+      "text": "Well, it is her bill\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:12:01",
+      "pos": 1148,
+      "count": 21,
+      "progress": 0.8434
+    },
+    {
+      "name": "text-insert",
+      "text": "That's okay, I'll try to help out.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:12:01",
+      "pos": 1169,
+      "count": 35,
+      "progress": 0.8687
+    },
+    {
+      "name": "text-insert",
+      "text": "No need, I paid the bill for Sasha this month\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:12:13",
+      "pos": 1204,
+      "count": 46,
+      "progress": 0.9019
+    },
+    {
+      "name": "text-insert",
+      "text": "That's great. I'm glad to hear that.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:12:13",
+      "pos": 1250,
+      "count": 37,
+      "progress": 0.9286
+    },
+    {
+      "name": "text-insert",
+      "text": "Yes, it is the least I could do.\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:12:23",
+      "pos": 1287,
+      "count": 33,
+      "progress": 0.9524
+    },
+    {
+      "name": "text-insert",
+      "text": "I'm glad to hear that. Do you want to talk about your test today?\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:12:23",
+      "pos": 1320,
+      "count": 66,
+      "progress": 1
+    }
+  ],
+  "end_time": "2022-06-04 22:12:23"
+}

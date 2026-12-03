@@ -1,0 +1,224 @@
+{
+  "init_text": "Riley is throwing a surprise party for their boss. Riley sends out an email to all the employees devising a plan and asking they keep the secret.\n",
+  "init_time": "2022-06-04 22:02:45",
+  "text": 1111,
+  "actions": [
+    {
+      "name": "text-insert",
+      "text": "i'm throwing a surprise party for my boss\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:03:17",
+      "pos": 146,
+      "count": 42,
+      "progress": 0.1692
+    },
+    {
+      "name": "text-insert",
+      "text": "That sounds like a lot of work.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:03:19",
+      "pos": 188,
+      "count": 32,
+      "progress": 0.198
+    },
+    {
+      "name": "text-insert",
+      "text": "I'm going to send an email to my co-workers to help come up with a plan\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:03:42",
+      "pos": 220,
+      "count": 72,
+      "progress": 0.2628
+    },
+    {
+      "name": "text-insert",
+      "text": "That sounds like it will be a lot of work but it's worth it.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:03:43",
+      "pos": 292,
+      "count": 61,
+      "progress": 0.3177
+    },
+    {
+      "name": "text-insert",
+      "text": "I hope so, the boss has been good to us over the years\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:04:15",
+      "pos": 353,
+      "count": 55,
+      "progress": 0.3672
+    },
+    {
+      "name": "text-insert",
+      "text": "I hope so too, it's been a pleasure working with you.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:04:16",
+      "pos": 408,
+      "count": 54,
+      "progress": 0.4158
+    },
+    {
+      "name": "text-insert",
+      "text": "Do you have any tips for throwing a surprise party?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:04:40",
+      "pos": 462,
+      "count": 52,
+      "progress": 0.4626
+    },
+    {
+      "name": "text-insert",
+      "text": "Well, you should have a lot of fun and make sure your party is top secret so the boss can't tell anybody.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:04:40",
+      "pos": 514,
+      "count": 106,
+      "progress": 0.5581
+    },
+    {
+      "name": "text-insert",
+      "text": "I hope everyone will keep the secret.\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:05:04",
+      "pos": 620,
+      "count": 38,
+      "progress": 0.5923
+    },
+    {
+      "name": "text-insert",
+      "text": "OK, well let's get started then.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:05:04",
+      "pos": 658,
+      "count": 33,
+      "progress": 0.622
+    },
+    {
+      "name": "text-insert",
+      "text": "What kind of food should we have?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:05:22",
+      "pos": 691,
+      "count": 34,
+      "progress": 0.6526
+    },
+    {
+      "name": "text-insert",
+      "text": "Well, you should have a lot of food and drink and maybe some games.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:05:22",
+      "pos": 725,
+      "count": 68,
+      "progress": 0.7138
+    },
+    {
+      "name": "text-insert",
+      "text": "What kind of games?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:05:31",
+      "pos": 793,
+      "count": 20,
+      "progress": 0.7318
+    },
+    {
+      "name": "text-insert",
+      "text": "Well, you could maybe have party games or something.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:05:32",
+      "pos": 813,
+      "count": 53,
+      "progress": 0.7795
+    },
+    {
+      "name": "text-insert",
+      "text": "Do we need a cake?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:06:23",
+      "pos": 866,
+      "count": 19,
+      "progress": 0.7966
+    },
+    {
+      "name": "text-insert",
+      "text": "Maybe, what kind of cake?\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:06:23",
+      "pos": 885,
+      "count": 26,
+      "progress": 0.82
+    },
+    {
+      "name": "text-insert",
+      "text": "Chocolate cake?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:06:31",
+      "pos": 911,
+      "count": 16,
+      "progress": 0.8344
+    },
+    {
+      "name": "text-insert",
+      "text": "OK, that sounds good. I will see what I can do.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:06:32",
+      "pos": 927,
+      "count": 48,
+      "progress": 0.8776
+    },
+    {
+      "name": "text-insert",
+      "text": "Maybe some party hats.\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:06:47",
+      "pos": 975,
+      "count": 23,
+      "progress": 0.8983
+    },
+    {
+      "name": "text-insert",
+      "text": "Yes, hats are good.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:06:48",
+      "pos": 998,
+      "count": 20,
+      "progress": 0.9163
+    },
+    {
+      "name": "text-insert",
+      "text": "What else?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:06:57",
+      "pos": 1018,
+      "count": 11,
+      "progress": 0.9262
+    },
+    {
+      "name": "text-insert",
+      "text": "Well, maybe some party banners or embroidery.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:06:58",
+      "pos": 1029,
+      "count": 46,
+      "progress": 0.9676
+    },
+    {
+      "name": "text-insert",
+      "text": "Sounds good\n",
+      "eventSource": "user",
+      "event_time": "2022-06-04 22:07:05",
+      "pos": 1075,
+      "count": 12,
+      "progress": 0.9784
+    },
+    {
+      "name": "text-insert",
+      "text": "Let's get started then!\n",
+      "eventSource": "api",
+      "event_time": "2022-06-04 22:07:05",
+      "pos": 1087,
+      "count": 24,
+      "progress": 1
+    }
+  ],
+  "end_time": "2022-06-04 22:07:05"
+}
