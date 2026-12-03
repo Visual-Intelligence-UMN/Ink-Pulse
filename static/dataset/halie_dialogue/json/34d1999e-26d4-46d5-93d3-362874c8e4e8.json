@@ -1,0 +1,188 @@
+{
+  "init_text": "Jordan produced a lot of money annually. Always being able to pay his bills on time.\n",
+  "init_time": "2022-06-03 22:24:46",
+  "text": 994,
+  "actions": [
+    {
+      "name": "text-insert",
+      "text": "Hi, my name's Jordan! How are you?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-03 22:25:24",
+      "pos": 85,
+      "count": 35,
+      "progress": 0.1207
+    },
+    {
+      "name": "text-insert",
+      "text": "I'm fine, thank you for asking. It's nice to meet you, Jordan.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-03 22:25:25",
+      "pos": 120,
+      "count": 63,
+      "progress": 0.1841
+    },
+    {
+      "name": "text-insert",
+      "text": "You too! What do you do for a living?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-03 22:25:37",
+      "pos": 183,
+      "count": 38,
+      "progress": 0.2223
+    },
+    {
+      "name": "text-insert",
+      "text": "I work in a hospital as a nurse.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-03 22:25:37",
+      "pos": 221,
+      "count": 33,
+      "progress": 0.2555
+    },
+    {
+      "name": "text-insert",
+      "text": "That's great! I would love to be a nurse.\n",
+      "eventSource": "user",
+      "event_time": "2022-06-03 22:25:48",
+      "pos": 254,
+      "count": 42,
+      "progress": 0.2978
+    },
+    {
+      "name": "text-insert",
+      "text": "It's a great job. I really like it.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-03 22:25:48",
+      "pos": 296,
+      "count": 36,
+      "progress": 0.334
+    },
+    {
+      "name": "text-insert",
+      "text": "I make quite a lot of money at my job, but I would prefer to do something to help others.\n",
+      "eventSource": "user",
+      "event_time": "2022-06-03 22:26:12",
+      "pos": 332,
+      "count": 90,
+      "progress": 0.4245
+    },
+    {
+      "name": "text-insert",
+      "text": "I think you would be great at it.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-03 22:26:12",
+      "pos": 422,
+      "count": 34,
+      "progress": 0.4588
+    },
+    {
+      "name": "text-insert",
+      "text": "I would like to think I would be great at it.\n",
+      "eventSource": "user",
+      "event_time": "2022-06-03 22:26:25",
+      "pos": 456,
+      "count": 46,
+      "progress": 0.505
+    },
+    {
+      "name": "text-insert",
+      "text": "You will be.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-03 22:26:25",
+      "pos": 502,
+      "count": 13,
+      "progress": 0.5181
+    },
+    {
+      "name": "text-insert",
+      "text": "My job enables me to pay my bills on time, which is really helpful.\n",
+      "eventSource": "user",
+      "event_time": "2022-06-03 22:26:45",
+      "pos": 515,
+      "count": 68,
+      "progress": 0.5865
+    },
+    {
+      "name": "text-insert",
+      "text": "That's great, Jordan. That's something to be really proud of.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-03 22:26:46",
+      "pos": 583,
+      "count": 62,
+      "progress": 0.6489
+    },
+    {
+      "name": "text-insert",
+      "text": "Thank you! Do you have any hobbies?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-03 22:26:58",
+      "pos": 645,
+      "count": 36,
+      "progress": 0.6851
+    },
+    {
+      "name": "text-insert",
+      "text": "I like to read and I also like to go running.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-03 22:26:59",
+      "pos": 681,
+      "count": 46,
+      "progress": 0.7314
+    },
+    {
+      "name": "text-insert",
+      "text": "I like reading as well. Also I like listening to music.\n",
+      "eventSource": "user",
+      "event_time": "2022-06-03 22:27:11",
+      "pos": 727,
+      "count": 56,
+      "progress": 0.7877
+    },
+    {
+      "name": "text-insert",
+      "text": "That's great. I'm sure you have a lot of good music taste.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-03 22:27:12",
+      "pos": 783,
+      "count": 59,
+      "progress": 0.8471
+    },
+    {
+      "name": "text-insert",
+      "text": "I hope so! Do you like to travel?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-03 22:27:24",
+      "pos": 842,
+      "count": 34,
+      "progress": 0.8813
+    },
+    {
+      "name": "text-insert",
+      "text": "I love to travel, Jordan. I've been to a lot of places.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-03 22:27:25",
+      "pos": 876,
+      "count": 56,
+      "progress": 0.9376
+    },
+    {
+      "name": "text-insert",
+      "text": "Where have you been?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-03 22:27:34",
+      "pos": 932,
+      "count": 21,
+      "progress": 0.9588
+    },
+    {
+      "name": "text-insert",
+      "text": "I've been to Hawaii, Mexico, and Greece.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-03 22:27:34",
+      "pos": 953,
+      "count": 41,
+      "progress": 1
+    }
+  ],
+  "end_time": "2022-06-03 22:27:34"
+}

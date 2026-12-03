@@ -57,6 +57,7 @@
   import JSZip from "jszip";
   import initSqlJs from "sql.js";
   import { getDB } from "$lib/dbLoader";
+  import { scoreMaxOf } from "$lib/scoreScale.js";
   import { readSegmentResults } from "$lib/db/read";
   import { browser } from "$app/environment";
   import Interpreter from "../components/interpreter.svelte";
@@ -1132,6 +1133,11 @@
         // Keep similarityData for chart rendering, but remove large arrays like chartData
         sessionsById.set(row.sessionId, {
           sessionId: row.sessionId,
+          promptCode:
+            sessions.find((x) => x.session_id === row.sessionId)?.prompt_code ??
+            row.prompt_code ??
+            "",
+          scoreMax: scoreMaxOf(selectedDataset), // score scale of the dataset the pattern was saved from
           similarityData: sim, // Keep for chart display (small: ~5KB per session)
           pattern_indices: Array(sim.length).fill(0),
           llmScore: sim?.[0]?.score ?? 0,
@@ -7482,6 +7488,7 @@
                             onCategoryIconClick={handleCategoryIconClick}
                             {getPromptCode}
                             {getCategoryIcon}
+                            scoreMax={scoreMaxOf(selectedDataset)}
                             showPatterns={showPatternColumn}
                             patterns={$searchPatternSet}
                             {activePatternId}
@@ -7560,6 +7567,7 @@
                               onCategoryIconClick={handleCategoryIconClick}
                               {getPromptCode}
                               {getCategoryIcon}
+                              scoreMax={scoreMaxOf(selectedDataset)}
                               {colIndex}
                               showPatterns={showPatternColumn}
                               patterns={$searchPatternSet}
@@ -7634,6 +7642,7 @@
                                 onCategoryIconClick={handleCategoryIconClick}
                                 {getPromptCode}
                                 {getCategoryIcon}
+                                scoreMax={scoreMaxOf(selectedDataset)}
                                 {colIndex}
                                 showPatterns={showPatternColumn}
                                 patterns={$searchPatternSet}

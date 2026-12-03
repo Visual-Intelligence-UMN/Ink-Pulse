@@ -237,7 +237,10 @@ const datasetNames: string[] = JSON.parse(
   fs.readFileSync(path.join("static", "dataset_name.json"), "utf8")
 );
 
-for (const group of datasetNames) {
+// optional: npx tsx scripts/import-groups.ts halie_metaphor halie_dialogue  (only those datasets)
+const only = process.argv.slice(2);
+
+for (const group of datasetNames.filter((g) => !only.length || only.includes(g))) {
   console.log(`Processing group: ${group}...`);
   const base = path.join("static", "dataset", group);
   const sessionCsvPath = path.join(base, "session.csv");

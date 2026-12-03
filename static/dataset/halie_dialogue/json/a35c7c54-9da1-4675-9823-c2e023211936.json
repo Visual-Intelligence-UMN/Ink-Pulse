@@ -1,0 +1,188 @@
+{
+  "init_text": "Riley is throwing a surprise party for their boss. Riley sends out an email to all the employees devising a plan and asking they keep the secret.\n",
+  "init_time": "2022-06-05 22:28:39",
+  "text": 1018,
+  "actions": [
+    {
+      "name": "text-insert",
+      "text": "Hey, I am sending out messages to the employees in their emails. make sure they read them\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 22:31:28",
+      "pos": 146,
+      "count": 90,
+      "progress": 0.2318
+    },
+    {
+      "name": "text-insert",
+      "text": "Good idea. I know mine just came in.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 22:31:28",
+      "pos": 236,
+      "count": 37,
+      "progress": 0.2682
+    },
+    {
+      "name": "text-insert",
+      "text": "Did you read it all?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 22:31:50",
+      "pos": 273,
+      "count": 21,
+      "progress": 0.2888
+    },
+    {
+      "name": "text-insert",
+      "text": "Yes, I read it and I think it is a great idea.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 22:31:50",
+      "pos": 294,
+      "count": 47,
+      "progress": 0.335
+    },
+    {
+      "name": "text-insert",
+      "text": "Thank you, are you sure you can help me?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 22:32:02",
+      "pos": 341,
+      "count": 41,
+      "progress": 0.3752
+    },
+    {
+      "name": "text-insert",
+      "text": "I can definitely help out. let me know if there is anything else I can do.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 22:32:03",
+      "pos": 382,
+      "count": 75,
+      "progress": 0.4489
+    },
+    {
+      "name": "text-insert",
+      "text": "Thank you so much. Is there anything I should change about the plan?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 22:34:03",
+      "pos": 457,
+      "count": 69,
+      "progress": 0.5167
+    },
+    {
+      "name": "text-insert",
+      "text": "No, I think it looks good. just make sure everyone knows what they are supposed to do.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 22:34:03",
+      "pos": 526,
+      "count": 87,
+      "progress": 0.6022
+    },
+    {
+      "name": "text-insert",
+      "text": "I think that will be easy if they read the emails\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 22:34:18",
+      "pos": 613,
+      "count": 50,
+      "progress": 0.6513
+    },
+    {
+      "name": "text-insert",
+      "text": "I agree, they should read them.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 22:34:19",
+      "pos": 663,
+      "count": 32,
+      "progress": 0.6827
+    },
+    {
+      "name": "text-insert",
+      "text": "Who should get the cake?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 22:34:32",
+      "pos": 695,
+      "count": 25,
+      "progress": 0.7073
+    },
+    {
+      "name": "text-insert",
+      "text": "I think we should get the cake from the bakery on the corner.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 22:34:32",
+      "pos": 720,
+      "count": 62,
+      "progress": 0.7682
+    },
+    {
+      "name": "text-insert",
+      "text": "Alright, what day should we pick that up?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 22:34:45",
+      "pos": 782,
+      "count": 42,
+      "progress": 0.8094
+    },
+    {
+      "name": "text-insert",
+      "text": "How about Wednesday?\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 22:34:46",
+      "pos": 824,
+      "count": 21,
+      "progress": 0.8301
+    },
+    {
+      "name": "text-insert",
+      "text": "Wednesday sounds good to me\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 22:34:57",
+      "pos": 845,
+      "count": 28,
+      "progress": 0.8576
+    },
+    {
+      "name": "text-insert",
+      "text": "Great, I will let them know.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 22:34:58",
+      "pos": 873,
+      "count": 29,
+      "progress": 0.8861
+    },
+    {
+      "name": "text-insert",
+      "text": "What day should we hold the party on?\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 22:35:09",
+      "pos": 902,
+      "count": 38,
+      "progress": 0.9234
+    },
+    {
+      "name": "text-insert",
+      "text": "How about Saturday?\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 22:35:09",
+      "pos": 940,
+      "count": 20,
+      "progress": 0.943
+    },
+    {
+      "name": "text-insert",
+      "text": "Saturday is perfect\n",
+      "eventSource": "user",
+      "event_time": "2022-06-05 22:35:15",
+      "pos": 960,
+      "count": 20,
+      "progress": 0.9627
+    },
+    {
+      "name": "text-insert",
+      "text": "I will also let them know about that.\n",
+      "eventSource": "api",
+      "event_time": "2022-06-05 22:35:15",
+      "pos": 980,
+      "count": 38,
+      "progress": 1
+    }
+  ],
+  "end_time": "2022-06-05 22:35:15"
+}

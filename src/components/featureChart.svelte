@@ -237,7 +237,7 @@
     // Draw axis title
     ctx.textAlign = "center";
     ctx.fillText(
-      nameMapping[featureName],
+      nameMapping[featureName] ?? featureName.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
       PADDING_LEFT + (CHART_WIDTH - PADDING_LEFT - PADDING_RIGHT) / 2,
       CHART_HEIGHT - PADDING_BOTTOM + 35,
     );

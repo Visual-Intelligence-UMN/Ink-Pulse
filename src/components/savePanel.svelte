@@ -65,15 +65,6 @@
           <input type="number" min="0" step="any" bind:value={threshold} disabled={busy}
             on:input={() => (lastEdited = "threshold")} />
         </label>
-        <p role="status" style="margin: 0; font-size: 0.85rem; color: #555;">
-          {#if thresholdSummary?.valid}
-            Saves {thresholdSummary.resultCount} {thresholdSummary.resultCount === 1 ? "result" : "results"} across {thresholdSummary.sessionCount} {thresholdSummary.sessionCount === 1 ? "session" : "sessions"} (D ≤ {formatDistance(activeThreshold)})
-          {:else if Number.isFinite(activeThreshold)}
-            No results have a score at or below {formatDistance(activeThreshold)} ({scoreRange}). Raise the threshold.
-          {:else}
-            Enter a number of results or a score threshold ({scoreRange}). If you fill in both, the one you edited last is used.
-          {/if}
-        </p>
         {#if thresholdSummary?.valid && thresholdSummary.resultCount > displayedCount}
           <p role="status">Includes results not yet displayed.</p>
         {/if}

@@ -5,31 +5,32 @@
   export let size = 20;
   export let showTooltip = true;
   export let sessionId = "";
+  export let scoreMax = 10; // upper end of the score scale (10 for judge scores, 5 for the dialogue rating)
 
   let circleElement;
   let tooltip = null;
 
+  // thresholds as a fraction of the scale (0.8 / 0.6 / 0.4 = 8 / 6 / 4 on a 10-point scale)
   const SCORE_THRESHOLDS = {
-    excellent: 8,
-    good: 6,
-    average: 4,
-    poor: 0,
+    excellent: 0.8,
+    good: 0.6,
+    average: 0.4,
   };
 
   $: qualityScore = llmJudgeScore || 0;
-  $: scoreLevel = getScoreLevel(qualityScore);
-  $: progressPercentage = normalizeScoreToPercentage(qualityScore);
+  $: scoreLevel = getScoreLevel(qualityScore, scoreMax);
+  $: progressPercentage = normalizeScoreToPercentage(qualityScore, scoreMax);
   $: strokeColor = getColorByScoreLevel(scoreLevel);
 
-  function getScoreLevel(score) {
-    if (score >= SCORE_THRESHOLDS.excellent) return "excellent";
-    if (score >= SCORE_THRESHOLDS.good) return "good";
-    if (score >= SCORE_THRESHOLDS.average) return "average";
+  function getScoreLevel(score, scoreMax) {
+    if (score / scoreMax >= SCORE_THRESHOLDS.excellent) return "excellent";
+    if (score / scoreMax >= SCORE_THRESHOLDS.good) return "good";
+    if (score / scoreMax >= SCORE_THRESHOLDS.average) return "average";
     return "poor";
   }
 
-  function normalizeScoreToPercentage(score) {
-    return Math.max(5, (score / 10) * 100);
+  function normalizeScoreToPercentage(score, scoreMax) {
+    return Math.max(5, (score / scoreMax) * 100);
   }
 
   function getColorByScoreLevel(level) {
@@ -64,8 +65,8 @@
     tooltip.innerHTML = `
       <div class="tooltip-title">Writing Quality Score</div>
       <div class="tooltip-content">
-        <div>Type: LLM Judge Score</div>
-        <div>Score: ${qualityScore}/10</div>
+        <div>Type: ${scoreMax === 5 ? "Participant reuse rating" : "LLM Judge Score"}</div>
+        <div>Score: ${qualityScore}/${scoreMax}</div>
         <div>Level: ${levelText}</div>
         <div>Session: ${sessionId.slice(0, 6)}...</div>
       </div>
