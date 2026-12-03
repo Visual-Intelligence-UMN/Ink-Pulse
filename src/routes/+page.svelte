@@ -5858,10 +5858,11 @@
   let windowFocus = null; // { sessionId } while a matched window is highlighted
   let windowFocusToken = 0; // bumped on every new focus or clear, so delayed retries can tell they are stale
 
-  // Clicking anywhere outside the session view and the result cards clears the highlight again.
+  // Clicking anywhere outside the session view and the result cards clears the highlight again. The search panel
+  // and its toggle button count as inside: closing the panel to read the text closely must keep the highlight.
   function clearWindowFocusOnOutsideClick(event) {
     if (!windowFocus) return;
-    if (event.target?.closest?.(".display-box, .search-result-container, .pattern-sessions-table, .save-panel")) return;
+    if (event.target?.closest?.(".display-box, .search-result-container, .pattern-sessions-table, .save-panel, .pattern-search-panel, .pattern-search-button")) return;
     const { sessionId } = windowFocus;
     windowFocus = null;
     windowFocusToken++;
@@ -7717,8 +7718,7 @@
                             {#if $clickSession.similarityData && Object.keys(barChartAttributeConfig).length > 0}
                               <BarChartY
                                 sessionId={$clickSession.sessionId}
-                                similarityData={(!selectionMode &&
-                                  $clickSession.totalSimilarityData) ||
+                                similarityData={$clickSession.totalSimilarityData ||
                                   $clickSession.similarityData}
                                 currentTime={$clickSession.currentTime +
                                   ($clickSession.segmentTimeOffset || 0)}
