@@ -8,8 +8,6 @@ import time
 
 from openai import AzureOpenAI
 
-# The SDK builds .../openai/deployments/<model>/embeddings?api-version=... itself. Do not pass the
-# ".../chat/completions" URL, which is the chat endpoint and does not serve embeddings.
 AZURE_ENDPOINT = "https://webarena-agent.openai.azure.com"
 API_VERSION = "2024-02-01"
 EMBEDDING_DEPLOYMENT = "text-embedding-3-small"
@@ -17,8 +15,7 @@ MIN_CHANGED_CHARS = 5
 BATCH_SIZE = 16
 
 script_dir = os.path.dirname(os.path.abspath(__file__))
-static_dir = os.path.abspath(os.path.join(script_dir, "..", ".."))  # .../static (this file is in static/backend/process)
-
+static_dir = os.path.abspath(os.path.join(script_dir, "..", ".."))
 
 def make_client():
     key = os.getenv("AZURE_OPENAI_API_KEY")
@@ -84,7 +81,7 @@ def main():
     cache_path = os.path.join(states_dir, "_embedding_cache.json")
 
     if not os.path.isdir(states_dir):
-        sys.exit(f"{states_dir} not found. Run: npx tsx scripts/halie-build.ts {args.dataset} --no-embed")
+        sys.exit(f"{states_dir} not found. Run the build script first: python static/backend/process/{args.dataset}_build.py")
 
     cache = {}
     if os.path.exists(cache_path):
