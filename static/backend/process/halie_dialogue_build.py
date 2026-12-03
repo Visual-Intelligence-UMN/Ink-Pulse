@@ -11,10 +11,7 @@ import sys
 
 DATASET = "halie_dialogue"
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-STATIC_DIR = os.path.dirname(os.path.dirname(SCRIPT_DIR))  # .../static (this file is in static/backend/process)
-IMPORT_DIR = os.path.join(STATIC_DIR, "import_dataset")
-RUNS_DIR = os.path.join(IMPORT_DIR, "logs", "runs")
-RAW_DIR = os.path.join(IMPORT_DIR, DATASET)
+STATIC_DIR = os.path.dirname(os.path.dirname(SCRIPT_DIR))
 OUT_DIR = os.path.join(STATIC_DIR, "dataset", DATASET)
 STATES_DIR = os.path.join(IMPORT_DIR, DATASET + "_block_states")
 TURNS_CSV = os.path.join(IMPORT_DIR, "halie_dialogue_event_blocks.csv")

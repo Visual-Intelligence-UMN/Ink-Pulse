@@ -13,14 +13,12 @@ SEEDS = {
     "theory": "Theories are buildings.",
 }
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-STATIC_DIR = os.path.dirname(os.path.dirname(SCRIPT_DIR))  # .../static (this file is in static/backend/process)
+STATIC_DIR = os.path.dirname(os.path.dirname(SCRIPT_DIR))
 RAW = os.path.join(STATIC_DIR, "import_dataset", DATASET)
 CSV_IN = os.path.join(STATIC_DIR, "import_dataset", "halie_metaphor_event_blocks.csv")
 OUT = os.path.join(STATIC_DIR, "dataset", DATASET)
 STATES = os.path.join(STATIC_DIR, "import_dataset", DATASET + "_block_states")
 
-
-# ---------------------------------------------------------------- helpers
 def jnum(x):
     return int(x) if float(x).is_integer() else x
 
