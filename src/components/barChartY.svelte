@@ -90,8 +90,13 @@
     renderChart();
   }
 
+  // Replay frames have whole-second times, but a block's end time can sit up to a few tenths of a second
+  // after its frame (blocks that end in the same second are nudged apart by 0.1 s so their times stay unique).
+  // Allow just under a second, so a selected block is never faded because of that nudge; whole-second data
+  // (CoAuthor) behaves exactly as before.
+  const BAR_TIME_TOLERANCE = 0.9 / 60; // minutes
   $: barOpacity = (d) =>
-    currentTime !== null && d.endTime > currentTime + 1e-6 ? 0.15 : 0.5;
+    currentTime !== null && d.endTime > currentTime + BAR_TIME_TOLERANCE ? 0.15 : 0.5;
 
   $: if ((similarityData && container) || zoomTransform !== d3.zoomIdentity) {
     renderChart();

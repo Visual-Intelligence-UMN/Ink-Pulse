@@ -30,6 +30,8 @@
   padding: 10px;
   border: 1px solid #f0f0f0;
   border-radius: 4px;
+  border-bottom: 1px solid #f0f0f0;
+  cursor: pointer;
 }
 
 .table-header {
@@ -70,6 +72,7 @@
   color: white;
   border-color: #137a7f;
   box-shadow: 0 2px 8px rgba(19, 122, 127, 0.3);
+  animation: groupingActivate 0.3s ease;
 }
 
 .clickable-icon {
@@ -292,10 +295,6 @@
   }
 }
 
-.grouping-btn.active {
-  animation: groupingActivate 0.3s ease;
-}
-
 .grouping-loading {
   opacity: 0.7;
   pointer-events: none;
@@ -386,11 +385,6 @@
   text-align: left;
   background: #fafafa;
   border-bottom: 1px solid #e0e0e0;
-}
-
-.session-row {
-  border-bottom: 1px solid #f0f0f0;
-  cursor: pointer;
 }
 
 .session-row:hover {

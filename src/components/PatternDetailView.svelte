@@ -192,13 +192,13 @@
         </span>
       {/if}
       <span
-        >📅 Created: {pattern?.metadata?.createdAt
+        >Created: {pattern?.metadata?.createdAt
           ? new Date(pattern.metadata.createdAt).toLocaleDateString()
           : "Recently"}</span
       >
       <div style="display: flex; align-items: center; gap: 10px;">
         <span
-          >⚖️
+          >
           <span
             style="width: 10px; height: 10px; background-color: {pattern.color}; border-radius: 50%; display: inline-block;"
             aria-label="color dot"
@@ -263,17 +263,11 @@
           padding: 0;
         "
       >
-        <div
-          style="
-            font-size: 13px;
-            color: #5f6368;
-            overflow-wrap: anywhere;
-            word-break: break-word;
-            white-space: normal;
-          "
-        >
-          <!-- Saved user input; falls back to the live input for patterns that have none. -->
-          {specInput || $userInputStore}
+        <!-- Same look as the search panel's interpretation box, but read-only. Shows the saved user input;
+             falls back to the live input for patterns that have none. -->
+        <div class="readonly-interpretation">
+          <h3>Interpretation</h3>
+          <textarea readonly rows="4" tabindex="-1" aria-label="Interpretation (read-only)" value={specInput || $userInputStore}></textarea>
         </div>
       </div>
       <!-- <div style="margin-top: 15px; margin-left:10px; width: 40%">
@@ -442,25 +436,25 @@
     <table class="pattern-sessions-table">
       <thead>
         <tr>
-          <th style="width: 100%">Activity</th>
+          <th class="center-col" style="min-width: 56px;">Topic</th>
+          <th class="center-col" style="min-width: 56px;">Score</th>
+          <th>Activity</th>
         </tr>
         <tr> </tr>
       </thead>
       <tbody>
         {#each activitySessions as sessionData, _ (sessionData.sessionId)}
           <tr class="session-row" on:click={() => handleRowClick(sessionData)}>
-            <td class="activity-cell">
-              <SessionCell
-                {sessionData}
-                {chartRefs}
-                onRowClick={handleRowClick}
-                onCategoryIconClick={() => {}}
-                {getPromptCode}
-                {getCategoryIcon}
-                scoreMax={scoreMaxOf(pattern?.dataset ?? selectedDataset)}
-                highlightPatterns={sessionData.pattern_indices || null}
-              />
-            </td>
+            <SessionCell
+              {sessionData}
+              {chartRefs}
+              onRowClick={handleRowClick}
+              onCategoryIconClick={() => {}}
+              {getPromptCode}
+              {getCategoryIcon}
+              scoreMax={scoreMaxOf(pattern?.dataset ?? selectedDataset)}
+              highlightPatterns={sessionData.pattern_indices || null}
+            />
           </tr>
         {/each}
 
@@ -493,6 +487,25 @@
 </div>
 
 <style>
+  .readonly-interpretation h3 {
+    margin: 0 0 4px 0;
+  }
+  .readonly-interpretation textarea {
+    width: 220px;
+    height: 100px;
+    padding: 0.5rem;
+    border-radius: 4px;
+    resize: none;
+    line-height: 1.4;
+    box-sizing: border-box;
+    background: #fff;
+    color: #333;
+    cursor: default;
+  }
+  .readonly-interpretation textarea:focus {
+    outline: none;
+  }
+
   .activity-page-button:disabled {
     opacity: 0.4;
     cursor: not-allowed;
@@ -566,8 +579,11 @@
     border-radius: 8px;
     overflow: visible;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    margin-bottom: 25px;
+    margin: 0 auto 25px; /* centred in the panel */
     max-height: none;
+    /* about as wide as the two chart columns above (2 x 250px), not the whole panel */
+    width: 520px;
+    max-width: 100%;
   }
 
   .pattern-sessions-table {
@@ -588,12 +604,19 @@
     border-bottom: 2px solid #e0e0e0;
   }
 
+  .pattern-sessions-table th.center-col {
+    text-align: center;
+  }
+
   .pattern-sessions-table tbody {
     max-height: none;
     overflow: visible;
   }
 
   .session-row {
+    /* the global .session-row (styles.css) is display:block, which pulls the topic/score/activity cells
+       out of the table columns and stacks them under the first header */
+    display: table-row;
     cursor: pointer;
     transition: background-color 0.2s ease;
     margin-bottom: 0px;

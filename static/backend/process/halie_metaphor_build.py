@@ -220,7 +220,8 @@ def main():
         acts = s["actions"]
 
         def to_sec(a):
-            return rnd((a["_t"] - t0) / 1000, 1)
+            # whole seconds from init_time: the app's replay frames use the same resolution
+            return a["_t"] // 1000 - t0 // 1000
 
         segs = []
         for b in s["blocks"]:
@@ -237,6 +238,13 @@ def main():
                 "final_sentence": r.get("final_sentence", ""), "model_completion": r.get("model_completion", ""),
                 "model": r.get("model", ""),
             })
+        # keep start/end times strictly increasing (the app matches segments by them)
+        for key in ("start_time", "end_time", "last_event_time"):
+            prev = -1
+            for sg in segs:
+                if sg[key] <= prev:
+                    sg[key] = rnd(prev + 0.1, 1)
+                prev = sg[key]
         for a in acts:
             a["progress"] = rnd(a["_len"] / max_len, 4)
         json_actions = [{k: v for k, v in a.items() if k not in ("_t", "_len")} for a in acts]
@@ -257,11 +265,11 @@ def main():
             "session_id": sid, "judge_score": old.get("judge_score", ""), "length": max_len,
             "AI_ratio": ai_chars / total if total else 0, "sum_semantic_score": 0,
             "prompt_code": rows[0]["prompt"],
-            "avg_overall": sum(overall) / len(overall) if overall else "",
+            "overall": sum(overall) / len(overall) if overall else "",
             "satisfaction": old.get("satisfaction", ""),
         })
 
-    cols = ["session_id", "judge_score", "length", "AI_ratio", "sum_semantic_score", "prompt_code", "avg_overall", "satisfaction"]
+    cols = ["session_id", "judge_score", "length", "AI_ratio", "sum_semantic_score", "prompt_code", "overall", "satisfaction"]
     with open(os.path.join(OUT, "session.csv"), "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols)
         w.writeheader()
