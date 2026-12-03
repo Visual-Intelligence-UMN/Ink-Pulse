@@ -21,6 +21,7 @@
     length: 500,
     AI_ratio: 0.1,
     sum_semantic_score: 3,
+    overall: 0.1,
   };
 
   const nameMapping: Record<string, string> = {
@@ -30,7 +31,8 @@
     sum_semantic_score: "Accumulative Semantic Scores",
   };
 
-  const binSize = binSizes[featureName] ?? 1; // default to 1 if featureName not found
+  // unknown features: the avg_* ratio features (0-1) get 0.1-wide bins, anything else 1
+  const binSize = binSizes[featureName] ?? (featureName.startsWith("avg_") ? 0.1 : 1);
 
   // --- Charting Constants ---
   // const HIGHLIGHT_COLOR = "#999999"; // Color for the 'data' group

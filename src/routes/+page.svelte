@@ -4690,6 +4690,7 @@
               isSuggestionOpen: false,
               isSuggestionAccept: false,
               index: indexOfAct++,
+              actionIdx: idx, // which log action this frame belongs to (playback shows one action as one step)
             });
           });
           totalInsertions += insertChars.length;
@@ -4714,6 +4715,7 @@
               isSuggestionOpen: name === "suggestion-open",
               isSuggestionAccept: false,
               index: indexOfAct++,
+              actionIdx: idx, // which log action this frame belongs to (playback shows one action as one step)
             });
 
             totalInsertions++;
@@ -4754,6 +4756,7 @@
         isSuggestionOpen: name === "suggestion-open",
         isSuggestionAccept,
         index: indexOfAct++,
+        actionIdx: idx, // which log action this frame belongs to (playback shows one action as one step)
       });
     });
 
@@ -4970,7 +4973,15 @@
     }
 
     const current = data[startIndex];
-    const next = data[startIndex + 1];
+    // One log action is one playback step: a multi-character insertion (an AI suggestion, a pasted
+    // text, a chat message) appears all at once instead of being typed character by character.
+    let nextIndex = startIndex + 1;
+    while (
+      nextIndex < data.length - 1 &&
+      data[nextIndex].actionIdx !== undefined &&
+      data[nextIndex + 1].actionIdx === data[nextIndex].actionIdx
+    ) nextIndex++;
+    const next = data[nextIndex];
     const deltaMinutes = Math.max(
       (next.time || 0) - (current.time || 0),
       (1 / 60) * 0.01,
@@ -4984,7 +4995,7 @@
         isPlaying = false;
         return;
       }
-      playbackIndex = Math.min(startIndex + 1, data.length - 1);
+      playbackIndex = Math.min(nextIndex, data.length - 1);
       applyPlaybackFrame(sessionId, playbackIndex);
       schedulePlayback(sessionId, playbackIndex);
     }, delay);
@@ -5589,6 +5600,20 @@
     }
   }
   $: vtTotalRows = Math.max(...vtData.map((group) => group.length)); // total number of rows
+
+  // The tall pad below sets the page's scroll height, which the row maths assumes is header + rows. The page
+  // also has content above the table, so the page scrolled that far past the last row (a large blank area at
+  // the bottom). Measure the surplus and take it off the pad.
+  let vtPadEl = null;
+  let vtPadAdjust = 0;
+  function vtUpdatePad() {
+    if (!vtPadEl) return;
+    const padH = vtPadEl.getBoundingClientRect().height;
+    const extra = document.documentElement.scrollHeight - padH - (vtHeaderHeight - 1); // -1: spacer's negative margin
+    const next = Math.max(0, Math.round(extra) - 16); // keep a little room under the last row
+    if (Math.abs(next - vtPadAdjust) > 1) vtPadAdjust = next;
+  }
+  $: if (vtPadEl && vtTotalRows) setTimeout(vtUpdatePad, 0);
   $: vtRowsInView = Math.max(
     1,
     Math.ceil((vtViewportH - vtHeaderHeight) / vtRowHeight),
@@ -5629,10 +5654,12 @@
 
     window.addEventListener("scroll", vtOnScroll, { passive: true });
     window.addEventListener("resize", vtOnResize);
+    window.addEventListener("resize", vtUpdatePad);
 
     onDestroy(() => {
       window.removeEventListener("scroll", vtOnScroll);
       window.removeEventListener("resize", vtOnResize);
+      window.removeEventListener("resize", vtUpdatePad);
       clearPlaybackTimer();
     });
   });
@@ -7591,7 +7618,10 @@
                   ></div>
 
                   <!-- Tall pad to create correct scrollbar height -->
-                  <div style="height:{vtTotalRows * vtRowHeight}px;"></div>
+                  <div
+                    bind:this={vtPadEl}
+                    style="height:{Math.max(0, vtTotalRows * vtRowHeight - vtPadAdjust)}px;"
+                  ></div>
 
                   <!-- Fixed overlay that actually renders only visible rows -->
                   <div

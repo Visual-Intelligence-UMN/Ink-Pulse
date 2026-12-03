@@ -136,6 +136,11 @@
     flex-wrap: wrap;
   }
 
+  /* overview (three-column) table: the "Pattern" header is centred, so centre the icons under it too */
+  :global(.unified-sessions-table) .pattern-icons-container {
+    justify-content: center;
+  }
+
   .activity-cell {
     cursor: pointer;
     transition: background-color 0.2s ease;

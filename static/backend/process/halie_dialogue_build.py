@@ -19,6 +19,8 @@ OUT_DIR = os.path.join(STATIC_DIR, "dataset", DATASET)
 STATES_DIR = os.path.join(IMPORT_DIR, DATASET + "_block_states")
 TURNS_CSV = os.path.join(IMPORT_DIR, "halie_dialogue_event_blocks.csv")
 
+RATINGS = ["interestingness", "sensibility", "specificity", "humanness", "fluency"]
+
 # topic badge (two letters in the UI) for each scenario, assigned by hand after reading the scenarios
 CODES = [
     ("I was very happy about a time when i saw", "helped"),
@@ -227,8 +229,9 @@ def build(window):
 
         for u in utts:
             add = u["text"] + "\n"
-            end = (u["ts"] - t0) / 1000
-            start = (prev_ts - t0) / 1000 if u["source"] == "user" else end
+            # whole seconds from init_time: the app's replay frames use the same resolution
+            end = u["ts"] // 1000 - t0 // 1000
+            start = prev_ts // 1000 - t0 // 1000 if u["source"] == "user" else end
             prev_ts = u["ts"]
             len_before = doc_len
             doc_len += ulen(add)
@@ -273,13 +276,20 @@ def build(window):
         with open(os.path.join(STATES_DIR, sid + ".json"), "w", encoding="utf-8") as f:
             json.dump({"init": init, "states": states, "changed": changed}, f, ensure_ascii=False)
 
-        session_rows.append({
+        row = {
             "session_id": sid, "judge_score": "" if judge is None else judge, "length": max_len,
             "AI_ratio": ai_chars / total_chars if total_chars else 0, "sum_semantic_score": 0,
             "prompt_code": code_of(clean(rows[0]["prompt"])),
-        })
+        }
+        # session-level comparison features: share of turns rated yes for each turn-level rating
+        for k in RATINGS:
+            vals = [num(r.get(k)) for r in rows]
+            vals = [v for v in vals if v is not None]
+            row["avg_" + k] = sum(vals) / len(vals) if vals else ""
+        row["num_turns"] = len(rows)
+        session_rows.append(row)
 
-    cols = ["session_id", "judge_score", "length", "AI_ratio", "sum_semantic_score", "prompt_code"]
+    cols = ["session_id", "judge_score", "length", "AI_ratio", "sum_semantic_score", "prompt_code"]         + ["avg_" + k for k in RATINGS] + ["num_turns"]
     with open(os.path.join(OUT_DIR, "session.csv"), "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols)
         w.writeheader()
