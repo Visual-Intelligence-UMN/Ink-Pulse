@@ -17,7 +17,7 @@ MIN_CHANGED_CHARS = 5
 BATCH_SIZE = 16
 
 script_dir = os.path.dirname(os.path.abspath(__file__))
-static_dir = os.path.abspath(os.path.join(script_dir, ".."))
+static_dir = os.path.abspath(os.path.join(script_dir, "..", ".."))  # .../static (this file is in static/backend/process)
 
 
 def make_client():
