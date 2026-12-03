@@ -7409,7 +7409,6 @@
             on:edit-pattern={handleEditPattern}
             on:delete-pattern={handleDeletePattern}
             on:row-click={handlePatternDetailRowClick}
-            {userInputStore}
           >
             <svelte:fragment slot="refine">
               {#if selectedPatternForDetail.searchSpec?.mode === "spec"}

@@ -16,7 +16,6 @@
   export let chartRefs = {};
   export let searchPatternSet;
   export let selectedDataset;
-  export let userInputStore;
 
   // Derived from the props so the view stays correct when another pattern is opened or the
   // saved patterns change (a dataset's baseline row may appear after this view first rendered).
@@ -254,22 +253,24 @@
           bind:this={chartRefs[pattern.searchDetail.sessionId]}
         />
       </div>
-      <div
-        class="pattern-chart-preview small-preview"
-        style="
-          border: none;
-          background: transparent;
-          box-shadow: none;
-          padding: 0;
-        "
-      >
-        <!-- Same look as the search panel's interpretation box, but read-only. Shows the saved user input;
-             falls back to the live input for patterns that have none. -->
-        <div class="readonly-interpretation">
-          <h3>Interpretation</h3>
-          <textarea readonly rows="4" tabindex="-1" aria-label="Interpretation (read-only)" value={specInput || $userInputStore}></textarea>
+      <!-- Same look as the search panel's interpretation box, but read-only. Shows the saved user input and is
+           left out when the pattern has none (no title, no empty box). -->
+      {#if specInput.trim()}
+        <div
+          class="pattern-chart-preview small-preview"
+          style="
+            border: none;
+            background: transparent;
+            box-shadow: none;
+            padding: 0;
+          "
+        >
+          <div class="readonly-interpretation">
+            <h3>Interpretation</h3>
+            <textarea readonly rows="4" tabindex="-1" aria-label="Interpretation (read-only)" value={specInput}></textarea>
+          </div>
         </div>
-      </div>
+      {/if}
       <!-- <div style="margin-top: 15px; margin-left:10px; width: 40%">
         <div
           style="display: flex; align-items: center; font-size: 13px; color: #5f6368;"
