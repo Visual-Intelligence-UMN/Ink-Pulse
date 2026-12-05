@@ -5,7 +5,7 @@
   export let size = 20;
   export let showTooltip = true;
   export let sessionId = "";
-  export let scoreMax = 10; // upper end of the score scale (10 for judge scores, 5 for the dialogue rating)
+  export let scoreMax = 10; // upper end of the score scale (10 for judge scores, 5 for participant ratings)
 
   let circleElement;
   let tooltip = null;
@@ -65,7 +65,7 @@
     tooltip.innerHTML = `
       <div class="tooltip-title">Writing Quality Score</div>
       <div class="tooltip-content">
-        <div>Type: ${scoreMax === 5 ? "Participant reuse rating" : "LLM Judge Score"}</div>
+        <div>Type: ${scoreMax === 5 ? "Participant rating" : "LLM Judge Score"}</div>
         <div>Score: ${qualityScore}/${scoreMax}</div>
         <div>Level: ${levelText}</div>
         <div>Session: ${sessionId.slice(0, 6)}...</div>
