@@ -774,6 +774,34 @@
     return newYScale ? newYScale(val) : 0;
   }
 
+  // Several suggestion requests can land on (almost) the same pixel (e.g. a burst of requests before one
+  // is accepted). Nudge the earlier ones left by a tiny step so the overlap stays visible; the last one
+  // (usually the accepted, white one) keeps its position and is drawn on top.
+  const OVERLAP_PX = 4;
+  const OVERLAP_STEP = 1;
+  function suggestionMarkers(data, zt, _xScale, _yScale) {
+    const out = data
+      .filter((d) => d.isSuggestionOpen)
+      .map((d) => ({
+        d,
+        dx: 0,
+        px: zt.applyX(scaledX(d.xValue)),
+        py: zt.applyY(scaledY(d.yValue)),
+      }));
+    let start = 0;
+    for (let i = 1; i <= out.length; i++) {
+      const sameSpot =
+        i < out.length &&
+        Math.abs(out[i].px - out[i - 1].px) < OVERLAP_PX &&
+        Math.abs(out[i].py - out[i - 1].py) < OVERLAP_PX;
+      if (!sameSpot) {
+        for (let k = start; k < i; k++) out[k].dx = (k - (i - 1)) * OVERLAP_STEP;
+        start = i;
+      }
+    }
+    return out;
+  }
+
   // dynamicly get point's X/Y value
   function getXValue(d: any) {
     return attributeConfig[xAxisField]?.getValue(d) ?? 0;
@@ -827,14 +855,14 @@
           />
         {/each}
 
-        {#each processedData.filter((d) => d.isSuggestionOpen) as d}
+        {#each suggestionMarkers(processedData, zoomTransform, xScale, newYScale) as m}
           <path
             d={d3.symbol().type(d3.symbolTriangle).size(40)()}
-            fill={d.isSuggestionAccept ? "#ffffff" : "#cccccc"}
+            fill={m.d.isSuggestionAccept ? "#ffffff" : "#cccccc"}
             stroke="#aaaaaa"
             stroke-width="1"
-            opacity={d.opacity + 0.29}
-            transform={`translate(${zoomTransform.applyX(scaledX(d.xValue))},${zoomTransform.applyY(scaledY(d.yValue)) - 6}) rotate(180)`}
+            opacity={m.d.opacity + 0.29}
+            transform={`translate(${m.px + m.dx},${m.py - 6}) rotate(180)`}
           />
         {/each}
       </g>
