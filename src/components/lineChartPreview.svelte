@@ -91,6 +91,28 @@
     return yScale ? yScale(val) : 0;
   }
 
+  // Suggestion requests that land on (almost) the same pixel would hide each other. Nudge the earlier
+  // ones left by a tiny step; the last one (usually the accepted, white one) keeps its position.
+  const OVERLAP_PX = 4;
+  const OVERLAP_STEP = 1;
+  function suggestionMarkers(data: any[], _xScale: any, _yScale: any) {
+    const out = data
+      .filter((d) => d.isSuggestionOpen)
+      .map((d) => ({ d, dx: 0, px: scaledX(d.time), py: scaledY(d.percentage + 6) }));
+    let start = 0;
+    for (let i = 1; i <= out.length; i++) {
+      const sameSpot =
+        i < out.length &&
+        Math.abs(out[i].px - out[i - 1].px) < OVERLAP_PX &&
+        Math.abs(out[i].py - out[i - 1].py) < OVERLAP_PX;
+      if (!sameSpot) {
+        for (let k = start; k < i; k++) out[k].dx = (k - (i - 1)) * OVERLAP_STEP;
+        start = i;
+      }
+    }
+    return out;
+  }
+
   function normalizeRange(
     range: SelectionRange | null | undefined,
     clampToHundred = false,
@@ -484,14 +506,14 @@
             />
           {/each}
 
-          {#each chartData.filter((d) => d.isSuggestionOpen) as d}
+          {#each suggestionMarkers(chartData, xScale, yScale) as m}
             <path
               d={d3.symbol().type(d3.symbolTriangle).size(40)()}
-              fill={d.isSuggestionAccept ? "#ffffff" : "#cccccc"}
+              fill={m.d.isSuggestionAccept ? "#ffffff" : "#cccccc"}
               stroke="#aaaaaa"
               stroke-width="1"
-              opacity={getTriangleOpacity(d)}
-              transform={`translate(${scaledX(d.time)},${scaledY(d.percentage + 6)}) rotate(180)`}
+              opacity={getTriangleOpacity(m.d)}
+              transform={`translate(${m.px + m.dx},${m.py}) rotate(180)`}
             />
           {/each}
         </g>
