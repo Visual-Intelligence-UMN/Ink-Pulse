@@ -3680,7 +3680,7 @@
       const segmentTimeOffset =
         (time0.getTime() - initTime.getTime()) / (1000 * 60) || 0;
 
-      const { chartData, textElements, paragraphColor, summaryData } =
+      const { chartData, textElements, paragraphColor, summaryData, eventLog, initLen } =
         handleEvents(data);
       const similarityData = await fetchSimilarityData(sessionFile);
       let updatedSession = {
@@ -3690,6 +3690,8 @@
         currentTime,
         segmentTimeOffset,
         totalTextLength: data.text,
+        eventLog,
+        initLen,
         chartData,
         textElements,
         paragraphColor,
@@ -4829,8 +4831,24 @@
       }
     }
 
+    // A compact copy of the log, so a clicked bar can be highlighted from the characters its own actions
+    // wrote (by position in the document), not from a length range that assumes typing at the end.
+    const initMs = new Date(data.init_time ?? NaN).getTime();
+    const eventLog = sortedEvents.map((e) => ({
+      n: e.name,
+      s: e.eventSource,
+      p: e.pos ?? 0,
+      t: e.text ?? "",
+      c: e.count ?? 0,
+      sec: Number.isFinite(initMs)
+        ? Math.round((new Date(e.event_time).getTime() - initMs) / 1000)
+        : null,
+    }));
+
     return {
       chartData,
+      eventLog,
+      initLen: initText.length,
       textElements: combinedText,
       paragraphColor,
       summaryData: {
@@ -4917,6 +4935,47 @@
     return idx === -1 ? data.length - 1 : idx;
   }
 
+  // Which log action wrote each character of the document at this frame (-1 for the initial text).
+  function charOriginsAtFrame(session, point) {
+    const log = session.eventLog;
+    const data = session.chartData || [];
+    if (!log || point.actionIdx === undefined) return null;
+    // an insertion has one frame per character, so a frame in the middle of one only has its first k characters
+    let k = 0;
+    for (let j = point.index; j >= 0 && data[j]?.actionIdx === point.actionIdx; j--) k++;
+    const origin = new Array(session.initLen || 0).fill(-1);
+    for (let i = 0; i <= point.actionIdx && i < log.length; i++) {
+      const e = log[i];
+      if (e.n === "text-insert") {
+        let chars = [...e.t];
+        if (i === point.actionIdx) chars = chars.slice(0, k);
+        origin.splice(Math.min(e.p, origin.length), 0, ...chars.map(() => i));
+      } else if (e.n === "text-delete") {
+        origin.splice(e.p, e.t.length || e.c);
+      }
+    }
+    return origin;
+  }
+
+  // The insertion actions that belong to a bar: same writer, inside the bar's time span (whole seconds).
+  function blockInsertActions(session, block) {
+    const lo = Math.round(block.start_time);
+    const hi = Math.round(block.end_time);
+    const set = new Set();
+    session.eventLog.forEach((e, i) => {
+      if (
+        e.n === "text-insert" &&
+        e.sec != null &&
+        e.sec >= lo &&
+        e.sec <= hi &&
+        (!block.source || e.s === block.source)
+      ) {
+        set.add(i);
+      }
+    });
+    return set;
+  }
+
   function applyPlaybackFrame(sessionId, index, selectedBlock = null) {
     clickSession.update((session) => {
       if (!session || session.sessionId !== sessionId) return session;
@@ -4935,12 +4994,23 @@
       const highlightEnd = selectedBlock
         ? Math.round(selectedBlock.end_progress * totalTextLength)
         : 0;
+      // Highlight the characters the bar itself wrote, wherever they sit in the document. Without the log
+      // (a session restored from a saved pattern) fall back to the bar's length range.
+      const origins =
+        selectedBlock && session.eventLog ? charOriginsAtFrame(session, point) : null;
+      const blockActions = origins ? blockInsertActions(session, selectedBlock) : null;
       const textElements = (point.currentText || "")
         .split("")
         .map((char, i) => ({
           text: char,
           textColor: point.currentColor?.[i] ?? "#000",
-          highlighted: i >= highlightStart && i < highlightEnd,
+          highlighted: blockActions
+            ? blockActions.has(origins[i])
+            : i >= highlightStart && i < highlightEnd,
+          // tint of the selected bar's writer (light green for human, light orange for AI, or the custom colours)
+          highlightColor: selectedBlock
+            ? sourceColorManager.getColor(selectedBlock.source)
+            : null,
         }));
       const chartData = data.map((p) => ({
         ...p,
@@ -6273,10 +6343,10 @@
           class="pattern-search-button"
           class:active={showPatternSearch}
           on:click={togglePatternSearch}
-          aria-label="Pattern Search"
+          aria-label="Pattern Finder"
         >
           <span class="search-icon">🔍</span>
-          {showPatternSearch ? "Exit Search" : "Pattern Search"}
+          {showPatternSearch ? "Exit Search" : "Pattern Finder"}
         </button>
         <a
           on:click={open2close}
@@ -6289,7 +6359,7 @@
     <div class:hidden={!showPatternSearch}>
       <div class="pattern-search-panel">
         <div class="pattern-panel-header">
-          <h3>Pattern Search</h3>
+          <h3>Pattern Finder</h3>
           <button class="close-button" on:click={closePatternSearch}>×</button>
         </div>
 
@@ -7268,7 +7338,7 @@
                             disabled={isRankingBusy}
                             on:click={openSavePanel}
                           >
-                            Save NOW Pattern
+                            Save CURRENT Pattern
                           </button>
                         {/if}
 
@@ -7287,7 +7357,7 @@
                           disabled={isRankingBusy}
                           on:click={openSavePanel}
                         >
-                          Save NOW Pattern
+                          Save CURRENT Pattern
                         </button>
                       </div>
                       <div style="text-align: center; margin-top: 10px;">
@@ -7963,7 +8033,10 @@
                           <span
                             class="text-span"
                             class:block-highlight={element.highlighted}
-                            style="color: {element.textColor}"
+                            style="color: {element.textColor};{element.highlighted &&
+                            element.highlightColor
+                              ? ` background-color: color-mix(in srgb, ${element.highlightColor} 16%, white);`
+                              : ''}"
                           >
                             {element.text}
                           </span>
