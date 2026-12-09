@@ -820,17 +820,6 @@
 
   .nearby-lengths input { accent-color: #137a7f; }
 
-  .edited-pill {
-    font-size: 11px;
-    font-weight: 600;
-    color: #92400e;
-    background: #fef3c7;
-    border: 1px solid #f59e0b;
-    border-radius: 999px;
-    padding: 1px 8px;
-    white-space: nowrap;
-  }
-
   .prompt-context {
     background: #f3f9f9;
     border: 1px solid #cce3e4;

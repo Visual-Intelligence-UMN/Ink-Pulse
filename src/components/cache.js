@@ -164,6 +164,15 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 const isImportKey = (key) => typeof key === 'string' || typeof key === 'number' ||
   (Array.isArray(key) && key.every(isImportKey));
 
+// Shared example patterns ship without an id. Derive a stable one from the content so
+// importing the same file twice is still deduped.
+function derivePatternId(item) {
+  const text = JSON.stringify([item.name, item.dataset, item.pattern]) ?? '';
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return `pattern_${h.toString(36)}`;
+}
+
 export function parseImportFile(text) {
   const fail = (error) => ({ ok: false, items: [], errors: [error] });
   let items;
@@ -183,6 +192,7 @@ export function parseImportFile(text) {
     hasPatterns = true;
     if (!Array.isArray(entry.value)) return fail('searchPatternSet must contain an array.');
     for (const item of entry.value) {
+      if (isObject(item) && item.id == null) item.id = derivePatternId(item);
       if (!isObject(item) || typeof item.id !== 'string' || !item.id.length ||
           typeof item.dataset !== 'string' || !item.dataset.length) {
         return fail('Each pattern must have a non-empty id and dataset.');
