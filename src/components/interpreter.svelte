@@ -1200,15 +1200,6 @@
     opacity: 0.9;
   }
 
-  .key-status-badge {
-    background-color: #28a745;
-    color: white;
-    padding: 2px 8px;
-    border-radius: 12px;
-    font-size: 11px;
-    font-weight: 600;
-  }
-
   .key-info {
     margin-top: 0.75rem;
     padding: 0.5rem;

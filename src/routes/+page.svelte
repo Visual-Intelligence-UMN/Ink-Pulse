@@ -8584,14 +8584,6 @@
     /* background: #fafafa; */
   }
 
-  .chart-title {
-    margin: 0 0 5px 0;
-    font-size: 16px;
-    font-weight: 600;
-    color: #333;
-    text-align: center;
-  }
-
   .chart-wrapper-independent {
     display: flex;
     justify-content: center;
@@ -8715,23 +8707,6 @@
     top: 0 !important;
   }
 
-  .dimmed {
-    color: #5f6368;
-  }
-
-  .switch {
-    position: relative;
-    display: inline-block;
-    width: 62px;
-    height: 14px;
-  }
-
-  .switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-  }
-
   .search-result-container {
     transition: background-color 0.2s ease;
     border-radius: 8px;
@@ -8750,14 +8725,6 @@
 
   .hidden {
     display: none;
-  }
-
-  .pattern-actions {
-    display: flex;
-    gap: 12px;
-    margin-top: 15px;
-    padding-top: 15px;
-    border-top: 1px solid #e0e0e0;
   }
 
   .no-patterns-message {
