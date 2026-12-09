@@ -190,11 +190,6 @@
             : "not recorded (saved without a threshold)"}
         </span>
       {/if}
-      <span
-        >Created: {pattern?.metadata?.createdAt
-          ? new Date(pattern.metadata.createdAt).toLocaleDateString()
-          : "Recently"}</span
-      >
       <div style="display: flex; align-items: center; gap: 10px;">
         <span
           >

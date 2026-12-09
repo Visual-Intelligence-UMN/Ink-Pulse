@@ -1196,7 +1196,6 @@
       referenceDataset: searchDetail?.referenceDataset ?? selectedDataset,
       pattern: processedSlice,
       metadata: {
-        createdAt: Date.now(),
         totalSessions: processedSlice.length, // unique sessions
         originalMatches: allPatternData.length, // raw rows
       },
