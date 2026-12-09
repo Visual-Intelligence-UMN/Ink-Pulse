@@ -461,10 +461,11 @@ export function turnOrder(blocks) {
   return turns;
 }
 
-// Peilin 2026-11-28: when nearby lengths are allowed and the rules involve the writer, an extra block must be
-// written by the same side as its neighbour, i.e. the merged turn order must equal the selection's.
+// Peilin 2026-11-28: when the rules involve the writer, an extra block must be written by the same side as its
+// neighbour, i.e. the merged turn order must equal the selection's. 2026-12-09: this also applies to a fixed
+// length, so "Allow nearby lengths" changes only the length (otherwise AI, AI, AI could match AI, human, AI).
 export function requiredTurnOrder(spec, referenceBlocks) {
-  if (!spec || spec.span.min_blocks === spec.span.max_blocks) return null;
+  if (!spec) return null;
   const isSource = (predicate) => predicate?.feature_id === "source";
   const involvesWriter = spec.span.anchors.some(({ predicate }) => isSource(predicate)) ||
     spec.constraints.some(({ type, feature_id, left }) => type === "source" || feature_id === "source" ||
