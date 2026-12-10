@@ -39,6 +39,15 @@ npm run dev
 
 Open [http://localhost:5173/Ink-Pulse/](http://localhost:5173/Ink-Pulse/) with your browser to see the result. The app is served under the `/Ink-Pulse` base path (see `svelte.config.js`), so the trailing path is required.
 
+### API key
+
+Natural-language pattern search needs an LLM API key. When you first use pattern finder, the app asks for a key and offers two providers:
+
+- **OpenAI** (default). The key starts with `sk-`.
+- **Amazon Bedrock.** Enter a Bedrock API key. Requests go directly from your browser to Bedrock in `us-east-2`.
+
+The key is kept in your browser's local storage.
+
 ## Project Structure
 
 ```text
@@ -62,7 +71,7 @@ Open [http://localhost:5173/Ink-Pulse/](http://localhost:5173/Ink-Pulse/) with y
 │   ├── dataset/          # Processed datasets used by the app
 │   ├── db/               # SQLite databases built from static/dataset (optional)
 │   ├── import_dataset/   # Raw data and metadata CSVs used as input to preprocessing
-│   ├── patterns/         # User-saved patterns from visual exploration
+│   ├── patterns/         # Pattern files preloaded at start-up
 │   └── dataset_name.json # List of datasets registered in the app
 │ 
 ├── package.json
@@ -75,7 +84,7 @@ InkPulse organizes writing session data across three hierarchical levels of abst
 **Events** → **Event Blocks** → **Session Info**.
 
 - **Events (Individual User Actions)**: the finest level of granularity captures each individual user action (e.g., insertion, deletion, accept AI suggestion) during a writing session. Each session is stored as a separate JSON file named `[session_id].json`, located at `static/dataset/[dataset_name]/json` folder.
-- **Event Blocks (Grouped Actions):** To facilitate analysis, individual events are grouped into event blocks. By default, an event block contains all consecutive actions a user performs while actively writing, ending when the user either requests AI suggestions or accepts an AI insertion. Each session is stored as `[session_id].json` within  `static/dataset/[dataset_name]/segment_results` folder.
+- **Event Blocks (Grouped Actions):** To facilitate analysis, individual events are grouped into event blocks. By default, an event block contains all consecutive actions a user performs while actively writing, ending when the user either requests AI suggestions or accepts an AI insertion, as well as every change of writer. Each session is stored as `[session_id].json` within  `static/dataset/[dataset_name]/segment_results` folder.
 - **Session Info (Session-Level Metadata):** this file (`static/dataset/[dataset_name]/session.csv`) contains high-level metadata (e.g., topic, score, AI ratio) for writing sessions. This CSV file contains all the writing sessions from a specific dataset, with each row corresponding to one writing session.
 
 ### Detailed Data Specifications
@@ -168,3 +177,11 @@ npx tsx scripts/import-groups.ts creative argumentative   # only these datasets
 ```
 
 Or, you can upload a `.zip` file on the website.
+
+### Saved Patterns
+
+Patterns you save while exploring are stored in your browser. Use the export and import buttons in the Saved Patterns panel to move them between browsers or share them.
+
+`static/saved_pattern.zip` contains example patterns.
+
+Patterns already in your browser are skipped on import.
