@@ -79,6 +79,17 @@
     });
   }
 
+  // Drops every ranking attribute of this feature, with its explanation. The remaining weights are rebuilt.
+  function removeRanking(group) {
+    if (disabled) return;
+    const idSet = new Set(group.ids);
+    update({
+      ...draft,
+      attributes: draft.attributes.filter((entry) => !idSet.has(entry.id)),
+      explanations: draft.explanations.filter(({ target_id }) => !idSet.has(target_id)),
+    }, pendingIds.filter((pendingId) => !idSet.has(pendingId)));
+  }
+
   function changeMultiplier(id, value) {
     if (disabled || !Number.isFinite(value)) return;
     update(confirmRatio(draft, id, value), pendingIds.filter((pendingId) => pendingId !== id));
@@ -299,9 +310,8 @@
       // feature share a row (their individual descriptions stay in `details`).
       const key = feature;
       const label = featureLabel(feature);
-      const timing = feature === "time" ? " (share of writing time)" : "";
       const group = grouped.get(key) ?? {
-        key, feature, label: `${label}${timing}`,
+        key, feature, label,
         ids: [], indices: [], priorities: new Set(), units: 0, weight: 0, lockedCount: 0, details: [],
       };
       group.ids.push(attr.id);
@@ -628,7 +638,7 @@
       {:else}
         {#each rankingGroups as group (group.key)}
           <div class="spec-row rank-row">
-            <span class="feature-badge" style="background: {featureStyleMap[group.feature]?.bg ?? '#eef2f5'}; color: {featureStyleMap[group.feature]?.color ?? '#334155'};">{group.label}</span>
+            <span class="feature-badge" title={group.feature === "time" ? "Share of writing time" : undefined} style="background: {featureStyleMap[group.feature]?.bg ?? '#eef2f5'}; color: {featureStyleMap[group.feature]?.color ?? '#334155'};">{group.label}</span>
             <div class="rank-meta">
               {#if rankingGroups.length === 1}
                 <span class="weight-pct">{group.weightPct}%</span>
@@ -696,6 +706,16 @@
                 </button>
               </div>
             {/if}
+            <button
+              type="button"
+              class="remove-chip"
+              disabled={disabled}
+              aria-label={`Remove ranking for ${group.label}`}
+              title="Remove this ranking rule"
+              on:click={() => removeRanking(group)}
+            >
+              ×
+            </button>
           </div>
         {/each}
       {/if}
