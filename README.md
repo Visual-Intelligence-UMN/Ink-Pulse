@@ -9,6 +9,7 @@ https://github.com/user-attachments/assets/c4500256-7dfd-458b-b395-4ed83af59936
 - [InkPulse](#inkpulse)
   - [Table of Contents](#table-of-contents)
   - [Getting Started](#getting-started)
+    - [API key](#api-key)
   - [Project Structure](#project-structure)
   - [Data Structure](#data-structure)
     - [Detailed Data Specifications](#detailed-data-specifications)
@@ -16,6 +17,7 @@ https://github.com/user-attachments/assets/c4500256-7dfd-458b-b395-4ed83af59936
       - [Event Blocks (Grouped Actions)](#event-blocks-grouped-actions)
       - [Session Info (Session-Level Metadata)](#session-info-session-level-metadata)
   - [How to import your own dataset](#how-to-import-your-own-dataset)
+    - [Saved Patterns](#saved-patterns)
 
 ## Getting Started
 
