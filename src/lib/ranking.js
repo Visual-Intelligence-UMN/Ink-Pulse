@@ -11,8 +11,9 @@ import { isSourceOrderAttribute } from "./patternSpec.js";
 //   - sem (semantic) : per-block semantic change, robustly scaled with the dataset median/IQR.
 //   - tr  (trend)    : least-squares slope of semantic change across the window's blocks,
 //                      robustly scaled with the median/IQR of all same-length windows.
-// Time is NOT ranked: there is no justified way to put durations in [0, 1]. It stays a
-// hard constraint in findSegments() (+page.svelte).
+// In this legacy vector path time is not ranked and stays a hard constraint in findSegments()
+// (+page.svelte). Typed specs do rank time, as a block's share of the session's writing time
+// (see normalizeBlockValue below).
 //
 // Distance = sum over features of weight * (mean squared difference over the feature's
 // elements). Active weights sum to 1, keeping the combined distance in [0, 1].
