@@ -4998,20 +4998,37 @@
       // (a session restored from a saved pattern) fall back to the bar's length range.
       const origins =
         selectedBlock && session.eventLog ? charOriginsAtFrame(session, point) : null;
-      const blockActions = origins ? blockInsertActions(session, selectedBlock) : null;
+      // A clicked bar is one block; a matched window carries several, each with its own writer.
+      const selectedBlocks = selectedBlock?.blocks?.length
+        ? selectedBlock.blocks
+        : selectedBlock
+          ? [selectedBlock]
+          : [];
+      const writerOfAction = new Map();
+      if (origins) {
+        for (const block of selectedBlocks) {
+          for (const action of blockInsertActions(session, block)) {
+            writerOfAction.set(action, block.source ?? session.eventLog[action]?.s);
+          }
+        }
+      }
+      const fallbackWriter = selectedBlocks.at(-1)?.source;
       const textElements = (point.currentText || "")
         .split("")
-        .map((char, i) => ({
-          text: char,
-          textColor: point.currentColor?.[i] ?? "#000",
-          highlighted: blockActions
-            ? blockActions.has(origins[i])
-            : i >= highlightStart && i < highlightEnd,
-          // tint of the selected bar's writer (light green for human, light orange for AI, or the custom colours)
-          highlightColor: selectedBlock
-            ? sourceColorManager.getColor(selectedBlock.source)
-            : null,
-        }));
+        .map((char, i) => {
+          const highlighted = origins
+            ? writerOfAction.has(origins[i])
+            : i >= highlightStart && i < highlightEnd;
+          return {
+            text: char,
+            textColor: point.currentColor?.[i] ?? "#000",
+            highlighted,
+            // tint of the writer (light green for human, light orange for AI, or the custom colours)
+            highlightColor: !selectedBlock
+              ? null
+              : sourceColorManager.getColor(origins ? writerOfAction.get(origins[i]) : fallbackWriter),
+          };
+        });
       const chartData = data.map((p) => ({
         ...p,
         opacity: p.index > point.index ? 0.01 : 1,
@@ -5961,6 +5978,8 @@
         end_time: last.end_time,
         start_progress: Math.min(...marked.map((s) => s.start_progress)),
         end_progress: Math.max(...marked.map((s) => s.end_progress)),
+        // each block of the window, so its own text can be found from the event log
+        blocks: marked,
       },
     }, sessionId);
   }
