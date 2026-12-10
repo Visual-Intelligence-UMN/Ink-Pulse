@@ -2,9 +2,8 @@
 
 The repository is for InkPulse, a visual analytics system that supports the identification, search, and analysis of key interactions in human-AI co-writing.
 
-The introduction video can be found [here](https://github.com/user-attachments/assets/52fd3243-0cf5-4943-a456-d8fd09c1538b)
+https://github.com/user-attachments/assets/c4500256-7dfd-458b-b395-4ed83af59936
 
-https://github.com/user-attachments/assets/c4ca8a7d-f225-4a33-87ab-cf1d01e4ca71
 ## Table of Contents
 
 - [InkPulse](#inkpulse)
