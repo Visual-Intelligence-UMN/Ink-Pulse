@@ -345,10 +345,10 @@
   let lastInterpretation = null;
   // How the current search results were produced; set when a search starts, saved with the pattern.
   let searchSpec = null;
-  const isVariableSpecSearch = (record) => record?.mode === "spec" &&
-    record.spec.span.min_blocks !== record.spec.span.max_blocks;
+  // Typed searches show a list with overlapping windows merged (App. C.2), so counts come from that list.
+  const isMergedSpecSearch = (record) => record?.mode === "spec";
   const displayedResultCount = (record, results, removed) =>
-    isVariableSpecSearch(record) && removed.size
+    isMergedSpecSearch(record) && removed.size
       ? results.filter((group) => !removed.has(group[0]?.segmentId)).length : results.length;
 
   // Reset playback state when session changes
@@ -480,15 +480,15 @@
         { ...state.options, weights: nextWeights },
       );
       if (!specRerankRunner.isCurrent(seq) || specRankState !== state) return;
-      const variable = isVariableSpecSearch(searchSpec);
+      const mergedList = isMergedSpecSearch(searchSpec);
       const fullData = Array.isArray(restoredOrder)
         ? restoredOrder
             .filter((id) => !removedResultIds.has(id))
             .map((id) => state.idToData[id])
             .filter(Boolean)
-        : variable
+        : mergedList
           ? mergeOverlappingWindows(finalScore.map(([id]) => state.metadata.get(id)), {
-            spec: state.spec, removedIds: removedResultIds,
+            removedIds: removedResultIds,
           }).map(({ segmentId }) => state.idToData[segmentId])
           : finalScore
             .filter(([segmentId]) => !removedResultIds.has(segmentId))
@@ -754,7 +754,6 @@
         .map((id) => state.metadata.get(id))
         .filter(Boolean);
       const merged = mergeOverlappingWindows([...prefixWindows, ...tailWindows], {
-        spec: state.spec,
         removedIds: removedResultIds,
       });
       const fullData = merged.map(({ segmentId: id }) => state.idToData[id]).filter(Boolean);
@@ -2578,7 +2577,7 @@
         console.log("Use json files for search");
       }
       if (mode === "spec" && token !== catalogToken) return;
-      if (isVariableSpecSearch(specRecord)) {
+      if (specRecord?.mode === "spec" && spec.span.min_blocks !== spec.span.max_blocks) {
         const lengths = cached ? cached.allSessionBlocks.map((blocks) => blocks.length)
           : segmentSources.map(({ data }) => blocksOf(data).length);
         const { windows, maxBlockCopies } = estimateSpecSearchCost(lengths, spec.span);
@@ -2695,7 +2694,7 @@
           spec,
           startFeedbackActive ? { ...options, weights: startWeights } : options,
         );
-        orderedIds = mergeOverlappingWindows(finalScore.map(([id]) => metadata.get(id)), { spec })
+        orderedIds = mergeOverlappingWindows(finalScore.map(([id]) => metadata.get(id)))
           .map(({ segmentId }) => segmentId);
         specRankHistory = { initialWeights: [...startWeights], steps: [] };
         rankHistory = null;
@@ -2718,12 +2717,10 @@
                 .map((id) => metadata.get(id))
                 .filter(Boolean);
               orderedIds = mergeOverlappingWindows([...prefixWindows, ...tailWindows], {
-                spec,
                 removedIds: removedSoFar,
               }).map(({ segmentId }) => segmentId);
             } else {
               orderedIds = mergeOverlappingWindows(stepScore.map(([id]) => metadata.get(id)), {
-                spec,
                 removedIds: removedSoFar,
               }).map(({ segmentId }) => segmentId);
             }
@@ -6096,15 +6093,15 @@
         rankHistory = null; // priorities redefine the weighting, so the old history no longer applies
         specRankHistory = null;
         const nextHistory = pushRankHistory(state);
-        const variable = isVariableSpecSearch(searchSpec);
-        const fullData = variable
+        const mergedList = isMergedSpecSearch(searchSpec);
+        const fullData = mergedList
           ? mergeOverlappingWindows(finalScore.map(([id]) => state.metadata.get(id)), {
-            spec: detail.draft, removedIds: removedResultIds,
+            removedIds: removedResultIds,
           }).map(({ segmentId }) => state.idToData[segmentId])
           : finalScore
             .filter(([segmentId]) => !removedResultIds.has(segmentId))
             .map(([segmentId]) => state.idToData[segmentId]);
-        if (variable) searchCount = fullData.length;
+        if (mergedList) searchCount = fullData.length;
         specRankState = {
           ...state,
           spec: detail.draft,
@@ -6121,8 +6118,8 @@
             spec: { ...searchSpec.spec, attributes: detail.draft.attributes },
           };
         }
-        if (variable && fullData.length && get(showResultCount) === 0) showResultCount.set(Math.min(15, fullData.length));
-        if (variable || fullData.length) {
+        if (mergedList && fullData.length && get(showResultCount) === 0) showResultCount.set(Math.min(15, fullData.length));
+        if (mergedList || fullData.length) {
           await patternDataLoad(fullData, Math.max(30, get(showResultCount)), seq);
         }
       }, seq);
@@ -7199,7 +7196,7 @@
                     <!-- </div> -->
                   <!-- {/if} -->
                   {#if isSearch == 2 && ($patternDataList.length > 0 ||
-                    (isVariableSpecSearch(searchSpec) && loadedResultCount < allSearchResults.length))}
+                    (isMergedSpecSearch(searchSpec) && loadedResultCount < allSearchResults.length))}
                     <div
                       style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;"
                     >
@@ -7210,7 +7207,7 @@
                           $patternDataList.length,
                         ))} of {Math.max(0, displayedResultCount(searchSpec, allSearchResults, removedResultIds))} results
                         {#if loadedResultCount < allSearchResults.length}
-                          (Loaded {isVariableSpecSearch(searchSpec) ? $patternDataList.length : loadedResultCount})
+                          (Loaded {isMergedSpecSearch(searchSpec) ? $patternDataList.length : loadedResultCount})
                         {/if}
                       </span>
                     </div>

@@ -130,7 +130,7 @@ export function buildReproducibility(excludedSegmentIds = [], rankingWeights = n
     ? { note: NORMALIZATION_NOTE, features: buildNormalizationConfig(catalog) }
     : NORMALIZATION_NOTE;
   const overlapPolicy = spec
-    ? buildOverlapPolicy(spec)
+    ? buildOverlapPolicy()
     : "per-session windows overlapping by more than half are merged (lower distance kept)";
   const excluded = [...(excludedSegmentIds ?? [])];
   return {
@@ -344,15 +344,12 @@ export function countResultsToLoadForThreshold(allResults = [], threshold, getDi
   return lastMatchIndex + 1;
 }
 
-export function buildOverlapPolicy(spec) {
-  const isVariable = Boolean(spec?.span && spec.span.min_blocks !== spec.span.max_blocks);
+export function buildOverlapPolicy() {
   return {
-    rule: isVariable ? "same-session-half-of-blocks" : "none-fixed-length",
-    maxOverlapFraction: isVariable ? 0.5 : 1,
+    rule: "same-session-half-of-blocks",
+    maxOverlapFraction: 0.5,
     keep: "lower-distance",
-    description: isVariable
-      ? "Consolidate same-session windows overlapping by more than half of their blocks, keeping the lower-distance candidate."
-      : "No overlap consolidation for fixed-length spans.",
+    description: "Consolidate same-session windows overlapping by more than half of their blocks, keeping the lower-distance candidate.",
   };
 }
 

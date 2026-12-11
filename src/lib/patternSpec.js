@@ -1013,11 +1013,10 @@ export function runSpecSql(db, spec, catalog, options = undefined) {
 }
 
 // Display-only suppression; the input order is the stable ranking order.
-/** @param {any[]} rankedWindows @param {{removedIds?: Set<string> | string[], spec?: any}} [options] */
-export function mergeOverlappingWindows(rankedWindows, { removedIds, spec } = {}) {
+/** @param {any[]} rankedWindows @param {{removedIds?: Set<string> | string[]}} [options] */
+export function mergeOverlappingWindows(rankedWindows, { removedIds } = {}) {
   const removed = removedIds instanceof Set ? removedIds : new Set(removedIds);
   const remaining = rankedWindows.filter(({ segmentId }) => !removed.has(segmentId));
-  if (spec?.span && spec.span.min_blocks === spec.span.max_blocks) return remaining;
   const startsBySession = new Map();
   for (const { sessionId, start } of remaining) {
     if (!startsBySession.has(sessionId)) startsBySession.set(sessionId, new Set());
