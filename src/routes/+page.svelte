@@ -137,6 +137,7 @@
   // Color settings panel
   let showColorSettings = false;
   let knownSources = [];
+  let colorSourcesFor = null;
 
   // Chart axis selection
   let barChartXAxis = "progress";
@@ -310,6 +311,8 @@
 
   // Export functionality
   let showExportMenu = false;
+  // Menu is position: fixed so it is not clipped by the panel; placed under the Download button.
+  let exportMenuStyle = "";
   let isProgressChecked = false;
   let isTimeChecked = false;
   let isSourceChecked = true;
@@ -5825,8 +5828,13 @@
   }
 
   // Export functions
-  function toggleExportMenu() {
+  function toggleExportMenu(event) {
     showExportMenu = !showExportMenu;
+    if (showExportMenu) {
+      const r = event.currentTarget.getBoundingClientRect();
+      const maxH = Math.max(160, window.innerHeight - r.bottom - 24);
+      exportMenuStyle = `top: ${r.bottom + 8}px; left: ${Math.min(r.left, Math.max(8, window.innerWidth - 420))}px; max-height: ${maxH}px;`;
+    }
     if (showExportMenu) {
       // console.log("=== Export Menu Debug ===");
       // console.log("searchPatternSet:", $searchPatternSet);
@@ -6178,7 +6186,11 @@
   }
 </script>
 
-<svelte:window on:click={clearWindowFocusOnOutsideClick} />
+<svelte:window
+  on:click={clearWindowFocusOnOutsideClick}
+  on:resize={() => (showExportMenu = false)}
+  on:scroll={() => (showExportMenu = false)}
+/>
 
 <div class="App">
   <header class="App-header">
@@ -6430,11 +6442,11 @@
                     aria-label="Download patterns"
                     title="Download saved patterns"
                   >
-                    Download ▼
+                    Download <span class="caret"></span>
                   </button>
 
                   {#if showExportMenu}
-                    <div class="export-menu">
+                    <div class="export-menu" style={exportMenuStyle}>
                       <button
                         class="export-option"
                         on:click={handleExportAll}
@@ -6479,17 +6491,20 @@
               <button
                 class="search-pattern-button"
                 on:click={() => {
-                  // initData is the only source
-                  const sources = new Set();
-                  $initData.forEach((session) => {
-                    if (session.similarityData) {
-                      session.similarityData.forEach((item) => {
-                        if (item.source) sources.add(item.source);
-                      });
-                    }
-                  });
-                  knownSources = Array.from(sources);
-                  sourceColorManager.registerSources(knownSources);
+                  // Scanning every block is slow, so only rescan when the loaded data changes.
+                  if (colorSourcesFor !== $initData) {
+                    const sources = new Set();
+                    $initData.forEach((session) => {
+                      if (session.similarityData) {
+                        session.similarityData.forEach((item) => {
+                          if (item.source) sources.add(item.source);
+                        });
+                      }
+                    });
+                    knownSources = Array.from(sources);
+                    sourceColorManager.registerSources(knownSources);
+                    colorSourcesFor = $initData;
+                  }
                   showColorSettings = true;
                 }}
                 aria-label="Color settings"
@@ -8786,24 +8801,30 @@
   }
 
   /* Export dropdown styles */
+  /* CSS caret instead of a ▼ character, whose fallback font made the button taller */
+  .export-dropdown .caret {
+    display: inline-block;
+    margin-left: 4px;
+    vertical-align: middle;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid currentColor;
+  }
+
   .export-dropdown {
     position: relative;
     display: inline-block;
   }
 
   .export-menu {
-    position: absolute;
-    top: 100%;
-    left: 0;
+    position: fixed;
     background: white;
-    border: 2px solid #007acc;
+    border: 2px solid #137a7f;
     border-radius: 8px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
     z-index: 9999;
     min-width: 300px;
     max-width: 400px;
-    margin-top: 8px;
-    max-height: 400px;
     overflow-y: auto;
     background-color: #ffffff;
   }

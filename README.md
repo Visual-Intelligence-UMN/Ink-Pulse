@@ -16,8 +16,9 @@ https://github.com/user-attachments/assets/c4500256-7dfd-458b-b395-4ed83af59936
       - [Events (Individual User Actions)](#events-individual-user-actions)
       - [Event Blocks (Grouped Actions)](#event-blocks-grouped-actions)
       - [Session Info (Session-Level Metadata)](#session-info-session-level-metadata)
+  - [Demo Datasets](#demo-datasets)
   - [How to import your own dataset](#how-to-import-your-own-dataset)
-    - [Saved Patterns](#saved-patterns)
+  - [Saved Patterns](#saved-patterns)
 
 ## Getting Started
 
@@ -159,17 +160,32 @@ Below is the structure and examples for the three levels.
 
   **Example**: [/static/dataset/creative/session.csv](https://github.com/Visual-Intelligence-UMN/Ink-Pulse/blob/main/static/dataset/creative/session.csv)
 
+## Demo Datasets
+
+The app registers four datasets in [`static/dataset_name.json`](static/dataset_name.json), each placed in `static/dataset/[dataset_name]` and organized as described in [Data Structure](#data-structure):
+
+| Dataset | Sessions | Source format |
+|---|---|---|
+| `creative` | 830 | [CoAuthor](https://coauthor.stanford.edu) (creative writing) |
+| `argumentative` | 615 | [CoAuthor](https://coauthor.stanford.edu) (argumentative writing) |
+| `halie_metaphor` | 80 | [HALIE](https://github.com/stanford-crfm/halie/tree/main) (metaphor generation) |
+| `halie_dialogue` | 189 | [HALIE](https://github.com/stanford-crfm/halie/tree/main) (dialogue) |
+
+[`static/dataset/feature_catalog.csv`](static/dataset/feature_catalog.csv) lists the session-level features available in the app.
+
 ## How to import your own dataset
 
-**Data Preprocessing:** You can use **`static/backend/index.ipynb`** to preprocess the data, a Google Colab version is available [here](https://drive.google.com/file/d/1ODkYqNn1siQ_x27KbnhK5h59wIOrjW79/view?usp=sharing). You need to use `[dataset_name].zip` instead of folder `[dataset_name]`.
+**Data Preprocessing:** You can use **[`static/backend/index.ipynb`](static/backend/index.ipynb)** to preprocess the data, a Google Colab version is available [here](https://drive.google.com/file/d/1ODkYqNn1siQ_x27KbnhK5h59wIOrjW79/view?usp=sharing). You need to use `[dataset_name].zip` instead of folder `[dataset_name]`.
 
-This script takes in two files (i) `data/session.jsonl`, which saves the complete writing action logs as the format specified in the [CoAuthor Dataset Schema](https://coauthor.stanford.edu) or [HALIE Dataset Schema](https://github.com/stanford-crfm/halie/tree/main), and (ii) `data.csv`, which specifies the session-level data, at least **session_id** and **prompt_code**. Sample can be checked in **`static/import_dataset/creative.csv`**. The output folder `[dataset_name]` will contain all the files as described in [Data Structure](#data-structure). 
+This script takes in two files (i) `data/session.jsonl`, which saves the complete writing action logs as the format specified in the [CoAuthor Dataset Schema](https://coauthor.stanford.edu) or [HALIE Dataset Schema](https://github.com/stanford-crfm/halie/tree/main), and (ii) `data.csv`, which specifies the session-level data, at least **session_id** and **prompt_code**. Sample can be checked in **[`static/import_dataset/creative.csv`](static/import_dataset/creative.csv)**. The output folder `[dataset_name]` will contain all the files as described in [Data Structure](#data-structure). 
 
 **Loading Data into InkPulse:** 
-- Method One: Running InkPulse Locally. Fork this repo and run InkPulse locally following the [Getting Started](#getting-started) instructions. Place the folder generated from last step within `static/dataset` and register your dataset (`[dataset_name]`) at `static/dataset_name.json`. You can then start your visual exploration.
+- Method One: Running InkPulse Locally. Fork this repo and run InkPulse locally following the [Getting Started](#getting-started) instructions. Place the folder generated from last step within `static/dataset` and register your dataset (`[dataset_name]`) at [`static/dataset_name.json`](static/dataset_name.json). You can then start your visual exploration.
 - Method Two: Upload Directly to the Website. Direct upload support is currently under testing. You can package the whole folder as a zip file and upload it to the website to test.
 
 **Optional: Build the local database**
+
+The app reads `static/db/[dataset_name]_segment_results.db` first and falls back to the per-session JSON files if it is missing. The database is faster for large datasets.
 
 Use the following command to convert your dataset into a local database. NOTE: only datasets registered in `static/dataset_name.json` (and placed in `static/dataset`) will be processed. To process only some datasets, list their names after the command.
 
@@ -180,10 +196,13 @@ npx tsx scripts/import-groups.ts creative argumentative   # only these datasets
 
 Or, you can upload a `.zip` file on the website.
 
-### Saved Patterns
+## Saved Patterns
 
-Patterns you save while exploring are stored in your browser. Use the export and import buttons in the Saved Patterns panel to move them between browsers or share them.
+Saved patterns are stored in your browser. Under **Manage Patterns**:
 
-`static/saved_pattern.zip` contains example patterns.
+- **Download** saves a pattern (or all) as a `.bin` file.
+- **Upload** loads a `.bin` file back. Patterns already in your browser are skipped.
 
-Patterns already in your browser are skipped on import.
+[`static/saved_pattern.zip`](static/saved_pattern.zip) contains example patterns. Unzip it and upload the `.bin` files.
+
+To preload patterns, put the files in `static/patterns/load` and list them in `filelist.json` (generate it with `filelistgen.py`).
