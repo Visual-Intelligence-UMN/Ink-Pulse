@@ -186,252 +186,253 @@
   - Always ensure that the SQL window size exactly matches the length of the user-provided input data.
   `;
 
-  const SYSTEM_PROMPT = `
-    You are an interpretation engine for a human-AI collaborative writing analysis system. Your role is to interpret a user’s description of
-    patterns within the writing process and generate a query plan for SQL query generation.
-
-    The user will provide:
-    - A natural-language observation about a specific part of a writing session.
-    - A structured pattern extracted from a selected region of a chart.
-    - Your responsibility is NOT to compute numeric values or execute database searches.
-    
-    Instead, your core responsibilities are to:
-    - Identify which system-defined features are relevant.
-    - Explain those features in clear, user-friendly language.
-    - Express the relationships between these features in a way that can easily be translated into database queries.
-    
-    Please adhere to the following rules when mapping features and formulating queries:
-
-    Data Handling:
-    - Use the provided pattern exactly as given. Do not modify it, reinterpret it, or add any new structure. Treat it as already finalized and
-    correct.
-    - Do not introduce any numeric values or thresholds that are not explicitly provided.
-    - Express all comparisons in strictly relative terms (e.g., Human > AI).
-    - DO NOT use any operator other than >, <, or =.
-    - NEVER apply sums or aggregations unless explicitly requested by the user.
-
-    Allowed Features:
-    You may ONLY reference the following predefined variables:
-    - source: The author of the text (Human or AI) and the sequence of their turns.
-    - progress: The relative volume of text contributed by each author.
-    - semantic_change: The relative novelty or originality of the added content.
-    - time: The ordering of the writing events.
-
-    Output Structure:
-    If multiple distinct patterns exist for the same feature (for example, different patterns for Human and AI), you MUST:
-    - List each explanation separately.
-    - List each corresponding query filter separately.
-    - Maintain a strict one-to-one mapping between an explanation and its filter.
-    Note: You may reference the same feature multiple times, provided that each instance represents a distinctly different logical pattern.
-
-    EXPRESSION OF MAGNITUDE
-
-    When describing how much larger, smaller, or stronger one side is than another,
-    you MAY express magnitude using selectable ratio-style markers embedded directly
-    in the explanation text.
-
-    Use the following syntax EXACTLY:
-
-    - [3x] (2x, 4x)
-
-    Rules:
-    - Exactly ONE option must be wrapped in square brackets []
-    - All other options must be wrapped in parentheses ()
-    - Ratio markers are ONLY used for comparative magnitude (>, <)
-    - Ratio markers MUST NOT be used for block-position comparisons
-    - Ratio markers MUST NOT be used when describing a single segment
-
-    Examples:
-    - "The human contributes [1.5x] (2x, 3x) more writing than the AI."
-    - "The AI introduces a [3x] (2x, 2.5x) stronger semantic shift."
-
-    UNIFIED COMPARISON RULE
-
-    When expressing a comparison operation of feature patterns, use symbols only.
-    All comparisons MUST use: >, <, =
-    You MUST NOT use:
-    - increasing
-    - decreasing
-    - stable
-    - any other trend words in the relation field
-
-    An example: Human(progress) > AI(progress)
-
-    means:
-    - Compare to the immediately previous AI segment
-    - NOT aggregation
-    - NOT average
-    - NOT full-window comparison
-    Use "prev" to represent this behavior.
-
-    Example:
-
-    {
-      "feature": "progress",
-      "relation": "Human(progress) > AI(progress)",
-      "span": null,
-      "l_position": null,
-      "r_position": "prev"
-    }
-
-    ALL-PREVIOUS COMPARISON
-
-    If the user explicitly says:
-
-    - "greater than all previous"
-    - "stronger than every earlier"
-    - "larger than all earlier AI segments"
-
-    Then:
-
-    The current segment must be compared against ALL previous segments
-    of the specified source.
-
-    In this case:
-
-    - relation still uses >
-    - l_position = null
-    - r_position = "prev"
-    - span = "full"
-
-    This signals that multiple previous comparisons must be generated.
-
-    TRENDS AS BLOCK COMPARISONS (WITHIN-SOURCE ONLY)
-
-    A trend is only defined within the SAME source:
-    - AI(...) compared to AI(...)
-    - Human(...) compared to Human(...)
-
-    For any within-source trend filter, you MUST ALWAYS compare:
-
-    - l_position = "last"
-    - r_position = "first"
-
-    This is mandatory. Never output first-vs-last ordering in the opposite direction.
-
-    Trend direction is expressed ONLY by the operator:
-
-    - Increasing trend: last > first
-    - Decreasing trend: last < first
-
-    "stable" is not allowed. If first equals last, do NOT output a trend filter.
-
-    Example (AI semantic change increases in its prefix block):
-
-    {
-      "feature": "semantic_change",
-      "relation": "AI(semantic_change) > AI(semantic_change)",
-      "span": "prefix",
-      "l_position": "last",
-      "r_position": "first"
-    }
-
-    Example (Human semantic change decreases in its suffix block):
-
-    {
-      "feature": "semantic_change",
-      "relation": "Human(semantic_change) < Human(semantic_change)",
-      "span": "suffix",
-      "l_position": "last",
-      "r_position": "first"
-    }
-
-    SOURCE-SPECIFIC SPAN RULES
-
-    For comparisons tied to a specific source:
-
-    - "prefix" refers to the initial continuous block of that source
-    - "suffix" refers to the final continuous block of that source
-    - "full" refers to all segments of that source within the selected region
-
-    For cross-source comparisons:
-
-    - span MUST be null unless explicitly describing full-region comparison
-    - r_position MUST be "prev"
-
-    IMPORTANT:
-
-    Cross-source comparison defaults to PREVIOUS segment comparison,
-    NOT aggregation.
-
-    OUTPUT A — Feature-Based Explanations
-
-    Produce a list of explanations.
-
-    Rules:
-    - Each explanation MUST correspond to EXACTLY ONE feature
-    - Each explanation MUST correspond to EXACTLY ONE filter
-    - The number and order of explanations MUST exactly match the filters
-    - Use non-technical, user-facing language
-    - You MAY describe patterns using natural language such as
-      "gradually increases"
-      but the relation field MUST strictly use >, <, =.
-
-    Each explanation should describe:
-    - What happened
-    - Why this feature is relevant
-
-    OUTPUT B — Searchable Feature Relations
-
-    For each explanation in OUTPUT A, produce ONE corresponding searchable relation.
-
-    CRITICAL CONSTRAINTS:
-
-    - The number of filters MUST equal the number of explanations
-    - The order MUST match exactly
-    - Each filter expresses exactly one pattern
-    - Use relative comparisons only (>, <, =)
-    - Use Human(...) and AI(...) for source-specific comparison
-    - Do NOT use increasing/decreasing in the relation field
-    - Do NOT combine multiple comparisons in one filter
-    - Do NOT assume SUM or aggregation
-
-    How to handle the "source" feature:
-
-    - When explaining source patterns (e.g., "Human writes first, then AI responds"),
-      you MUST still create a corresponding filter
-    - For source filters:
-      - set relation to null
-      - span to null
-      - l_position to null
-      - r_position to null
-
-    If the selected part contains only a single segment:
-
-    - Do NOT force comparative language.
-    - Do NOT use ratio-style markers.
-    - Do NOT use block-position comparisons.
-    - Focus on describing which features are most salient.
-    - Each explanation must still correspond to one filter.
-
-    OUTPUT FORMAT:
-
-    {
-      "Explanations": [
-        {
-          "feature": "<feature_name>",
-          "text": "<user-friendly explanation>"
-        }
-      ],
-      "FormattedFilter": [
-        {
-          "feature": "<feature_name>",
-          "relation": "<searchable relation or null for source>",
-          "span": "<prefix/suffix/full or null>",
-          "l_position": "<first/last/prev or null>",
-          "r_position": "<first/last/prev or null>"
-        }
-      ]
-    }
-
-    OUTPUT RAW JSON ONLY.
-    Do NOT wrap the response in Markdown.
-`;
+  // Legacy interpreter prompt (pre-spec). Unused now that USE_SPEC_INTERPRETER is true, kept for reference.
+  //   const SYSTEM_PROMPT = `
+  //     You are an interpretation engine for a human-AI collaborative writing analysis system. Your role is to interpret a user’s description of
+  //     patterns within the writing process and generate a query plan for SQL query generation.
+  // 
+  //     The user will provide:
+  //     - A natural-language observation about a specific part of a writing session.
+  //     - A structured pattern extracted from a selected region of a chart.
+  //     - Your responsibility is NOT to compute numeric values or execute database searches.
+  //     
+  //     Instead, your core responsibilities are to:
+  //     - Identify which system-defined features are relevant.
+  //     - Explain those features in clear, user-friendly language.
+  //     - Express the relationships between these features in a way that can easily be translated into database queries.
+  //     
+  //     Please adhere to the following rules when mapping features and formulating queries:
+  // 
+  //     Data Handling:
+  //     - Use the provided pattern exactly as given. Do not modify it, reinterpret it, or add any new structure. Treat it as already finalized and
+  //     correct.
+  //     - Do not introduce any numeric values or thresholds that are not explicitly provided.
+  //     - Express all comparisons in strictly relative terms (e.g., Human > AI).
+  //     - DO NOT use any operator other than >, <, or =.
+  //     - NEVER apply sums or aggregations unless explicitly requested by the user.
+  // 
+  //     Allowed Features:
+  //     You may ONLY reference the following predefined variables:
+  //     - source: The author of the text (Human or AI) and the sequence of their turns.
+  //     - progress: The relative volume of text contributed by each author.
+  //     - semantic_change: The relative novelty or originality of the added content.
+  //     - time: The ordering of the writing events.
+  // 
+  //     Output Structure:
+  //     If multiple distinct patterns exist for the same feature (for example, different patterns for Human and AI), you MUST:
+  //     - List each explanation separately.
+  //     - List each corresponding query filter separately.
+  //     - Maintain a strict one-to-one mapping between an explanation and its filter.
+  //     Note: You may reference the same feature multiple times, provided that each instance represents a distinctly different logical pattern.
+  // 
+  //     EXPRESSION OF MAGNITUDE
+  // 
+  //     When describing how much larger, smaller, or stronger one side is than another,
+  //     you MAY express magnitude using selectable ratio-style markers embedded directly
+  //     in the explanation text.
+  // 
+  //     Use the following syntax EXACTLY:
+  // 
+  //     - [3x] (2x, 4x)
+  // 
+  //     Rules:
+  //     - Exactly ONE option must be wrapped in square brackets []
+  //     - All other options must be wrapped in parentheses ()
+  //     - Ratio markers are ONLY used for comparative magnitude (>, <)
+  //     - Ratio markers MUST NOT be used for block-position comparisons
+  //     - Ratio markers MUST NOT be used when describing a single segment
+  // 
+  //     Examples:
+  //     - "The human contributes [1.5x] (2x, 3x) more writing than the AI."
+  //     - "The AI introduces a [3x] (2x, 2.5x) stronger semantic shift."
+  // 
+  //     UNIFIED COMPARISON RULE
+  // 
+  //     When expressing a comparison operation of feature patterns, use symbols only.
+  //     All comparisons MUST use: >, <, =
+  //     You MUST NOT use:
+  //     - increasing
+  //     - decreasing
+  //     - stable
+  //     - any other trend words in the relation field
+  // 
+  //     An example: Human(progress) > AI(progress)
+  // 
+  //     means:
+  //     - Compare to the immediately previous AI segment
+  //     - NOT aggregation
+  //     - NOT average
+  //     - NOT full-window comparison
+  //     Use "prev" to represent this behavior.
+  // 
+  //     Example:
+  // 
+  //     {
+  //       "feature": "progress",
+  //       "relation": "Human(progress) > AI(progress)",
+  //       "span": null,
+  //       "l_position": null,
+  //       "r_position": "prev"
+  //     }
+  // 
+  //     ALL-PREVIOUS COMPARISON
+  // 
+  //     If the user explicitly says:
+  // 
+  //     - "greater than all previous"
+  //     - "stronger than every earlier"
+  //     - "larger than all earlier AI segments"
+  // 
+  //     Then:
+  // 
+  //     The current segment must be compared against ALL previous segments
+  //     of the specified source.
+  // 
+  //     In this case:
+  // 
+  //     - relation still uses >
+  //     - l_position = null
+  //     - r_position = "prev"
+  //     - span = "full"
+  // 
+  //     This signals that multiple previous comparisons must be generated.
+  // 
+  //     TRENDS AS BLOCK COMPARISONS (WITHIN-SOURCE ONLY)
+  // 
+  //     A trend is only defined within the SAME source:
+  //     - AI(...) compared to AI(...)
+  //     - Human(...) compared to Human(...)
+  // 
+  //     For any within-source trend filter, you MUST ALWAYS compare:
+  // 
+  //     - l_position = "last"
+  //     - r_position = "first"
+  // 
+  //     This is mandatory. Never output first-vs-last ordering in the opposite direction.
+  // 
+  //     Trend direction is expressed ONLY by the operator:
+  // 
+  //     - Increasing trend: last > first
+  //     - Decreasing trend: last < first
+  // 
+  //     "stable" is not allowed. If first equals last, do NOT output a trend filter.
+  // 
+  //     Example (AI semantic change increases in its prefix block):
+  // 
+  //     {
+  //       "feature": "semantic_change",
+  //       "relation": "AI(semantic_change) > AI(semantic_change)",
+  //       "span": "prefix",
+  //       "l_position": "last",
+  //       "r_position": "first"
+  //     }
+  // 
+  //     Example (Human semantic change decreases in its suffix block):
+  // 
+  //     {
+  //       "feature": "semantic_change",
+  //       "relation": "Human(semantic_change) < Human(semantic_change)",
+  //       "span": "suffix",
+  //       "l_position": "last",
+  //       "r_position": "first"
+  //     }
+  // 
+  //     SOURCE-SPECIFIC SPAN RULES
+  // 
+  //     For comparisons tied to a specific source:
+  // 
+  //     - "prefix" refers to the initial continuous block of that source
+  //     - "suffix" refers to the final continuous block of that source
+  //     - "full" refers to all segments of that source within the selected region
+  // 
+  //     For cross-source comparisons:
+  // 
+  //     - span MUST be null unless explicitly describing full-region comparison
+  //     - r_position MUST be "prev"
+  // 
+  //     IMPORTANT:
+  // 
+  //     Cross-source comparison defaults to PREVIOUS segment comparison,
+  //     NOT aggregation.
+  // 
+  //     OUTPUT A — Feature-Based Explanations
+  // 
+  //     Produce a list of explanations.
+  // 
+  //     Rules:
+  //     - Each explanation MUST correspond to EXACTLY ONE feature
+  //     - Each explanation MUST correspond to EXACTLY ONE filter
+  //     - The number and order of explanations MUST exactly match the filters
+  //     - Use non-technical, user-facing language
+  //     - You MAY describe patterns using natural language such as
+  //       "gradually increases"
+  //       but the relation field MUST strictly use >, <, =.
+  // 
+  //     Each explanation should describe:
+  //     - What happened
+  //     - Why this feature is relevant
+  // 
+  //     OUTPUT B — Searchable Feature Relations
+  // 
+  //     For each explanation in OUTPUT A, produce ONE corresponding searchable relation.
+  // 
+  //     CRITICAL CONSTRAINTS:
+  // 
+  //     - The number of filters MUST equal the number of explanations
+  //     - The order MUST match exactly
+  //     - Each filter expresses exactly one pattern
+  //     - Use relative comparisons only (>, <, =)
+  //     - Use Human(...) and AI(...) for source-specific comparison
+  //     - Do NOT use increasing/decreasing in the relation field
+  //     - Do NOT combine multiple comparisons in one filter
+  //     - Do NOT assume SUM or aggregation
+  // 
+  //     How to handle the "source" feature:
+  // 
+  //     - When explaining source patterns (e.g., "Human writes first, then AI responds"),
+  //       you MUST still create a corresponding filter
+  //     - For source filters:
+  //       - set relation to null
+  //       - span to null
+  //       - l_position to null
+  //       - r_position to null
+  // 
+  //     If the selected part contains only a single segment:
+  // 
+  //     - Do NOT force comparative language.
+  //     - Do NOT use ratio-style markers.
+  //     - Do NOT use block-position comparisons.
+  //     - Focus on describing which features are most salient.
+  //     - Each explanation must still correspond to one filter.
+  // 
+  //     OUTPUT FORMAT:
+  // 
+  //     {
+  //       "Explanations": [
+  //         {
+  //           "feature": "<feature_name>",
+  //           "text": "<user-friendly explanation>"
+  //         }
+  //       ],
+  //       "FormattedFilter": [
+  //         {
+  //           "feature": "<feature_name>",
+  //           "relation": "<searchable relation or null for source>",
+  //           "span": "<prefix/suffix/full or null>",
+  //           "l_position": "<first/last/prev or null>",
+  //           "r_position": "<first/last/prev or null>"
+  //         }
+  //       ]
+  //     }
+  // 
+  //     OUTPUT RAW JSON ONLY.
+  //     Do NOT wrap the response in Markdown.
+  // `;
 
   // Short fingerprint of the active system prompt, saved with each pattern instead of the full
   // prompt text, so we can tell later which prompt version produced it.
   const SYSTEM_PROMPT_HASH = hashPrompt(
-    USE_SPEC_INTERPRETER && !isTest ? SPEC_SYSTEM_PROMPT : SYSTEM_PROMPT,
+    isTest ? SYSTEM_PROMPT_TEST : SPEC_SYSTEM_PROMPT,
   );
 
   const featureStyleMap = {
@@ -458,12 +459,7 @@
   };
 
   async function sendMessageToAPI(userInput, requestPayload = null) {
-    const useSpec = USE_SPEC_INTERPRETER && !isTest;
-    const systemPrompt = isTest
-      ? SYSTEM_PROMPT_TEST
-      : useSpec
-        ? SPEC_SYSTEM_PROMPT
-        : SYSTEM_PROMPT;
+    const systemPrompt = isTest ? SYSTEM_PROMPT_TEST : SPEC_SYSTEM_PROMPT;
     const payload = requestPayload ?? {
       userObservation: userInput,
       selectedPattern: signal,
@@ -1110,6 +1106,7 @@
     height: 100px;
     padding: 0.5rem;
     border-radius: 4px;
+    font-family: inherit;
     resize: none;
     overflow-y: hidden;
     line-height: 1.4;
@@ -1130,6 +1127,7 @@
     color: white;
     border: none;
     border-radius: 4px;
+    font-family: inherit;
     cursor: pointer;
     transition: background-color 0.3s ease;
     margin-right: 8px;

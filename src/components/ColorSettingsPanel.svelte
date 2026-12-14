@@ -10,6 +10,8 @@
 
   let sourceColors = {};
   let originalColors = {};
+  // Reset buttons change colors immediately, so charts need a refresh even if Save is not pressed.
+  let resetDone = false;
 
   $: if (show) {
     loadColors();
@@ -21,6 +23,7 @@
       sourceColors[source] = sourceColorManager.getColor(source);
     });
     originalColors = { ...sourceColors };
+    resetDone = false;
   }
 
   function handleColorChange(source, event) {
@@ -29,26 +32,28 @@
 
   function handleSave() {
     // save all modified colors
+    let changed = resetDone;
     Object.entries(sourceColors).forEach(([source, color]) => {
       if (color !== originalColors[source]) {
         sourceColorManager.setCustomColor(source, color);
+        changed = true;
       }
     });
-    dispatch("save");
+    // Re-rendering every chart is slow, so only do it when a color changed.
+    if (changed) dispatch("save");
+    resetDone = false;
     handleClose();
   }
 
   function handleReset(source) {
     sourceColorManager.resetColor(source);
     sourceColors[source] = sourceColorManager.getColor(source);
-  }
-
-  function handleResetAll() {
-    sourceColorManager.resetAllColors();
-    loadColors();
+    resetDone = true;
   }
 
   function handleClose() {
+    if (resetDone) dispatch("save");
+    resetDone = false;
     dispatch("close");
     show = false;
   }
@@ -103,8 +108,7 @@
 
       <div class="settings-content">
         <p class="settings-description">
-          Customize colors for different data sources. Changes will be applied
-          to all charts.
+          Customize colors for different data sources.
         </p>
 
         <div class="source-list">
@@ -116,11 +120,11 @@
               </div>
 
               <div class="color-controls">
-                <div
+                <label
                   class="color-preview"
                   style="background-color: {sourceColors[source]}"
-                ></div>
-                <label class="color-input-wrapper">
+                  title="Click to change color"
+                >
                   <input
                     type="color"
                     value={sourceColors[source]}
@@ -164,13 +168,7 @@
       </div>
 
       <div class="settings-actions">
-        <button class="btn btn-secondary" on:click={handleResetAll}>
-          Reset All
-        </button>
         <div class="actions-right">
-          <button class="btn btn-cancel" on:click={handleClose}>
-            Cancel
-          </button>
           <button class="btn btn-primary" on:click={handleSave}>
             Save Changes
           </button>
@@ -188,12 +186,16 @@
     right: 0;
     bottom: 0;
     background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(4px);
     display: flex;
     align-items: center;
     justify-content: center;
     z-index: 1000;
-    animation: fadeIn 0.2s ease-out;
+    /* Same font as the page; its font rule is scoped to +page.svelte and does not reach this dialog */
+    font-family: "Roboto Condensed", sans-serif;
+  }
+
+  .dialog-backdrop button {
+    font-family: inherit;
   }
 
   .settings-container {
@@ -201,10 +203,9 @@
     border-radius: 16px;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
     width: 100%;
-    max-width: 600px;
+    max-width: 420px;
     max-height: 80vh;
     margin: 16px;
-    animation: slideIn 0.3s ease-out;
     border: 1px solid #e5e7eb;
     display: flex;
     flex-direction: column;
@@ -270,12 +271,6 @@
     background: #f9fafb;
     border-radius: 12px;
     border: 1px solid #e5e7eb;
-    transition: all 0.2s ease;
-  }
-
-  .source-item:hover {
-    background: #f3f4f6;
-    border-color: #d1d5db;
   }
 
   .source-info {
@@ -303,6 +298,8 @@
   }
 
   .color-preview {
+    position: relative;
+    cursor: pointer;
     width: 40px;
     height: 40px;
     border-radius: 8px;
@@ -310,31 +307,13 @@
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   }
 
-  .color-input-wrapper {
-    position: relative;
-    width: 40px;
-    height: 40px;
-    cursor: pointer;
-  }
-
   .color-input {
     position: absolute;
     width: 100%;
     height: 100%;
     border: none;
-    border-radius: 8px;
     cursor: pointer;
     opacity: 0;
-  }
-
-  .color-input-wrapper::before {
-    content: "🎨";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    font-size: 20px;
-    pointer-events: none;
   }
 
   .btn-reset-single {
@@ -366,7 +345,7 @@
   .settings-actions {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     gap: 12px;
     padding: 16px 24px;
     border-top: 1px solid #e5e7eb;
@@ -387,28 +366,6 @@
     transition: all 0.2s ease;
   }
 
-  .btn-secondary {
-    background: #f9fafb;
-    color: #374151;
-    border: 1px solid #d1d5db;
-  }
-
-  .btn-secondary:hover {
-    background: #f3f4f6;
-    border-color: #9ca3af;
-  }
-
-  .btn-cancel {
-    background: #f9fafb;
-    color: #374151;
-    border: 1px solid #d1d5db;
-  }
-
-  .btn-cancel:hover {
-    background: #f3f4f6;
-    border-color: #9ca3af;
-  }
-
   .btn-primary {
     background: #137a7f;
     color: white;
@@ -417,26 +374,6 @@
   .btn-primary:hover {
     background: #0f6267;
     transform: translateY(-1px);
-  }
-
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-
-  @keyframes slideIn {
-    from {
-      opacity: 0;
-      transform: translateY(-16px) scale(0.95);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
   }
 
   @media (max-width: 640px) {
